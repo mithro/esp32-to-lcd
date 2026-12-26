@@ -137,3 +137,11 @@ def test_contrast(library):
     assert duty[100] == 0 and duty[0] == 511
     assert all(a > b for a, b in zip(duty, duty[1:]))
     assert library.host_duty(1000) == 0
+
+
+def test_brightness(library):
+    """The light is on while the pin is low."""
+    high = [library.host_light(b) for b in range(101)]
+    assert high[0] == 1023 and high[1] == 1022 and high[100] == 0
+    assert all(a >= b for a, b in zip(high, high[1:])) and all(h < 1023 for h in high[1:])
+    assert library.host_light(1000) == 0

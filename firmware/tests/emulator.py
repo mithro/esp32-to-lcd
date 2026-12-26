@@ -35,11 +35,12 @@ from sim_lcd import Lcd
 
 DIST = pathlib.Path(__file__).resolve().parent.parent / "dist"
 IMAGE, ELF = DIST / "tasmota32c3-lcd.factory.bin", DIST / "tasmota32c3-lcd.elf"
-RS, E, DATA, V0, BOOT = 0, 1, (3, 5, 6, 7), 10, 9
+RS, E, DATA, V0, LIGHT, BOOT = 0, 1, (3, 5, 6, 7), 10, 4, 9
 GPIO, LEDC = 0x60004000, 0x60019000
+LIGHT_PAD = 0x60009004 + 4 * LIGHT     # IO_MUX: how strong the pin is, among other things
 CLOCK_HI, CLOCK_LO = 0x60023040, 0x60023044  # the chip's own clock, in 16ths of a microsecond
 ACCESS = re.compile(r"memory_region_ops_(\w+) cpu \S+ mr \S+ addr 0x([0-9a-f]+) value 0x([0-9a-f]+)")
-PWM_SIGNAL = 45                       # LEDC_LS_SIG_OUT0: channel 0
+PWM_SIGNAL = 45                       # LEDC_LS_SIG_OUT0: channel 0. The others follow
 LOG = 8192                            # more than Tasmota keeps
 
 
@@ -48,8 +49,10 @@ class Board:
         self.lcd = Lcd()
         self.out = self.enabled = 0
         self.now, self.before, self.clock_hi, self.waiting = 0.0, 0.0, 0, []
-        self.v0_signal, self.duty, self.hz = None, None, {}
-        self.timer = None
+        self.signal = {}                                       # by pin
+        self.duties, self.timer = {}, {}                       # by PWM channel
+        self.bits, self.divider = {}, {}                       # by PWM timer
+        self.pad = 0
         reading, writing = os.pipe()
         self.qemu = subprocess.Popen(
             [qemu, "-M", "esp32c3", "-display", "none", "-monitor", "none", "-serial", "null", "-S", "-gdb", f"tcp:127.0.0.1:{port}",
@@ -99,6 +102,8 @@ class Board:
                     self.waiting = []
             elif GPIO <= address < GPIO + 0x1000:
                 self.waiting.append((address - GPIO, value))
+            elif address == LIGHT_PAD:
+                self.pad = value
             elif LEDC <= address < LEDC + 0x100:
                 self.ledc(address - LEDC, value)
 
@@ -116,21 +121,38 @@ class Board:
         elif register == 0x28:
             self.enabled &= ~value
         else:
-            if register == 0x554 + 4 * V0:
-                self.v0_signal = value & 0xFF
+            if 0x554 <= register <= 0x554 + 4 * 21:
+                self.signal[(register - 0x554) // 4] = value & 0xFF
             return
         level = self.out & self.enabled
         self.lcd.set(self.now, level >> RS & 1, sum((level >> pin & 1) << i for i, pin in enumerate(DATA)), level >> E & 1)
 
     def ledc(self, register: int, value: int) -> None:
-        # The emulator doesn't keep what is written here, so a register that is written bit by bit
-        # shows only the bits of each step
-        if register == 0x08:
-            self.duty = value >> 4
-        elif register == 0x00 and value & 3:
-            self.timer = value & 3
-        elif 0xA0 <= register < 0xC0 and value >> 4 & 0x3FFFF and value < 1 << 22:
-            self.hz[(register - 0xA0) // 8] = 40e6 / 1024 / ((value >> 4) / 256)
+        # The emulator doesn't keep what is written here, so a register that is written part by part
+        # shows only that part each time
+        channel, what = divmod(register, 0x14)
+        if channel < 6 and what == 0x08:
+            self.duties[channel] = value >> 4
+        elif channel < 6 and what == 0x00 and value < 4:
+            self.timer[channel] = value
+        elif 0xA0 <= register < 0xC0 and 0 < value < 16:
+            self.bits[(register - 0xA0) // 8] = value
+        elif 0xA0 <= register < 0xC0 and 16 <= value < 1 << 22:
+            self.divider[(register - 0xA0) // 8] = (value >> 4) / 256
+
+    def high(self, pin: int) -> float:
+        """For how many percent of the time a PWM pin is high, by all that decides it."""
+        channel = self.signal[pin] - PWM_SIGNAL
+        return round(100 * self.duties[channel] / (1 << self.bits[self.timer[channel]]), 1)
+
+    def khz(self, pin: int) -> float:
+        timer = self.timer[self.signal[pin] - PWM_SIGNAL]
+        return round(40e3 / (1 << self.bits[timer]) / self.divider[timer], 1)
+
+    @property
+    def light(self) -> float:
+        """For how many percent of the time the backlight is on: while GPIO4 is low."""
+        return round(100 - self.high(LIGHT), 1)
 
     def ask(self, line: str, wait: float = 40) -> str:
         """One line to gdb, and its answer."""
@@ -200,6 +222,10 @@ def check(name: str, got, want) -> None:
 check.failed = []
 
 
+def of_v0(contrast: int) -> float:
+    return round(100 * ((100 - contrast) * 1023 // 200) / 1024, 1)
+
+
 def lines(board: Board) -> list[str]:
     return [line.rstrip() for line in board.lcd.glass()]
 
@@ -220,17 +246,18 @@ def main() -> None:
         shown = int(lines(b)[0].split()[-1])
         check("the number goes down from 100", 80 < shown <= 95, True)
         check("line 2", lines(b)[1], "Press BOOT: keep")
-        check("GPIO10 has the PWM's signal", b.v0_signal, PWM_SIGNAL)
-        check("its duty fits the number", b.duty, (100 - shown) * 1023 // 200)
-        check("its frequency in kHz", round(b.hz[b.timer] / 1000, 1), 20.0)
+        check("GPIO10 and GPIO4 have PWM signals of their own", (b.signal[V0], b.signal[LIGHT]), (PWM_SIGNAL, PWM_SIGNAL + 1))
+        check("GPIO10 is high for half of what is missing to 100, in %", b.high(V0), of_v0(shown))
+        check("their frequencies in kHz", (b.khz(V0), b.khz(LIGHT)), (20.0, 1.0))
+        check("the backlight is on, on a pin at its strongest", (b.light, b.pad >> 10 & 3), (100.0, 3))
         b.press(down=True)
         kept = b.command("Lcd")["Lcd"]
-        check("BOOT keeps it", (kept["Chosen"], kept["Sweep"], b.duty), (1, 0, (100 - kept["Contrast"]) * 1023 // 200))
+        check("BOOT keeps it", (kept["Chosen"], kept["Sweep"], b.high(V0)), (1, 0, of_v0(kept["Contrast"])))
         b.press(down=False)
-        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.1.0", "No WiFi"))
+        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.2.0", "No WiFi"))
 
         print("Commands")
-        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.1.0)")
+        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.2.0)")
         check("template", b.command("Template")["NAME"], "ESP32 to LCD")
         b.command("DisplayText Hello from MQTT, on two lines")
         check("long text", lines(b), ["Hello from MQTT,", " on two lines"])
@@ -242,18 +269,23 @@ def main() -> None:
         check("[p16] clears the rest of the line", lines(b), ["Lid", "21.5 °C °!"])
         check("Lcd", {k: v for k, v in b.command("Lcd")["Lcd"].items() if k.startswith("Line")}, {"Line1": "Lid", "Line2": "21.5 °C °!"})
         b.command("Power 0")
-        check("Power 0", lines(b), ["", ""])
+        check("Power 0", (lines(b), b.light), (["", ""], 0.0))
         b.command("Power 1")
-        check("Power 1", lines(b), ["Lid", "21.5 °C °!"])
-        check("LcdContrast", (b.command("LcdContrast 72"), b.duty), ({"LcdContrast": 72}, 143))
+        check("Power 1", (lines(b), b.light), (["Lid", "21.5 °C °!"], 100.0))
+        check("LcdBacklight 0", (b.command("LcdBacklight 0"), b.light, lines(b)[0]), ({"LcdBacklight": "OFF"}, 0.0, "Lid"))
+        check("LcdBacklight 2", (b.command("LcdBacklight 2"), b.light), ({"LcdBacklight": "ON"}, 100.0))
+        check("LcdBrightness 50", (b.command("LcdBrightness 50"), b.light), ({"LcdBrightness": 50}, 24.9))
+        check("LcdBrightness out of range", (b.command("LcdBrightness 0"), b.light), ({"LcdBrightness": 50}, 24.9))
+        check("LcdContrast", (b.command("LcdContrast 72"), b.high(V0)), ({"LcdContrast": 72}, 14.0))
         check("LcdContrast out of range", b.command("LcdContrast 101"), {"LcdContrast": 72})
         b.command("DisplayClear")
         check("DisplayClear", lines(b), ["", ""])
         b.command("DisplayText [z]still here")
+        b.command("LcdBacklight off")
         b.command("LcdSweep 1", 1.5)
-        check("LcdSweep 1", lines(b)[1], "Press BOOT: keep")
+        check("LcdSweep 1 puts the light on", (lines(b)[1], b.light), ("Press BOOT: keep", 24.9))
         b.command("LcdSweep 0")
-        check("LcdSweep 0", (lines(b)[0], b.duty), ("still here", 143))
+        check("LcdSweep 0", (lines(b)[0], b.high(V0), b.light), ("still here", 14.0, 0.0))
 
         print("Put right by itself")
         b.lcd.byte(b.lcd.ready_at + 1, 0, 0x01)                # cleared, by a disturbance
@@ -267,8 +299,8 @@ def main() -> None:
         b.until_restart()
         b.press(down=False)
         b.run(1.5)
-        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.1.0", "No WiFi"))
-        check("the contrast was kept", b.duty, 143)
+        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.2.0", "No WiFi"))
+        check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
         check("the LCD's own complaints", b.lcd.faults, [])
         b.close()
 
@@ -276,15 +308,15 @@ def main() -> None:
         b = Board(args.qemu, flash, args.port + 1)
         b.press(down=False)
         b.run(1.5)
-        check("the contrast was kept", b.duty, 143)
-        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.1.0", "No WiFi"))
+        check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
+        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.2.0", "No WiFi"))
         b.press(down=True)
         check("BOOT looks for the contrast again", lines(b)[1], "Press BOOT: keep")
         b.press(down=False)
         b.ask("set var Lcd.sweeps = 1")
         b.ask("set var Lcd.contrast = 0")
         b.run(2.5)
-        check("and that ends by itself", (lines(b)[0], b.duty), ("ESP32 LCD  0.1.0", 143))
+        check("and that ends by itself", (lines(b)[0], b.high(V0)), ("ESP32 LCD  0.2.0", 14.0))
         check("the LCD's own complaints", b.lcd.faults, [])
 
         print("Reset 4 forgets the contrast")
@@ -292,7 +324,7 @@ def main() -> None:
         b.until_restart()
         b.press(down=False)
         b.run(1.0)
-        check("it looks for one again", lines(b)[1], "Press BOOT: keep")
+        check("it looks for one again", (lines(b)[1], b.light), ("Press BOOT: keep", 100.0))
         b.close()
     if check.failed:
         raise SystemExit(f"{len(check.failed)} wrong: " + ", ".join(check.failed))

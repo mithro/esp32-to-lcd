@@ -20,7 +20,7 @@
 #define USE_UFILESYS                    // where the contrast is kept
 #endif
 #endif
-#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.1.0" without its name
+#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.2.0" without its name
 
 #undef  PROJECT
 #define PROJECT             "lcd"
@@ -42,10 +42,10 @@
 #undef  APP_POWERON_STATE
 #define APP_POWERON_STATE   POWER_ALL_ON
 
-// The LCD's pins, GPIO0, 1, 3, 5, 6, 7 and 10, are None, so that nothing else can be put on
+// The LCD's pins, GPIO0, 1, 3, 4, 5, 6, 7 and 10, are None, so that nothing else can be put on
 // them. xdrv_74_lcd.ino uses them, and GPIO9, the BOOT button. The others are "User".
 #undef  USER_TEMPLATE
-#define USER_TEMPLATE "{\"NAME\":\"ESP32 to LCD\",\"GPIO\":[0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,1,1],\"FLAG\":0,\"BASE\":1}"
+#define USER_TEMPLATE "{\"NAME\":\"ESP32 to LCD\",\"GPIO\":[0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,1,1],\"FLAG\":0,\"BASE\":1}"
 #undef  MODULE
 #define MODULE              USER_MODULE
 

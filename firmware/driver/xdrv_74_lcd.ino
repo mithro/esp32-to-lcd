@@ -1,5 +1,5 @@
 /*
-  xdrv_74_lcd.ino - a 1602 character LCD on four data wires, its contrast set by PWM
+  xdrv_74_lcd.ino - a 1602 character LCD on four data wires, its contrast and backlight set by PWM
 
   SPDX-License-Identifier: Apache-2.0
 
@@ -8,7 +8,7 @@
 
   Tasmota's own LCD driver only knows LCDs with an I2C board on them. This one takes its place as
   DisplayModel 1, so that Tasmota's DisplayText and Power commands work as they do there, and
-  adds the contrast, a screen of its own until the first text comes, and the BOOT button.
+  adds the contrast, the backlight, a screen of its own until the first text comes, and the BOOT button.
 */
 
 #ifdef USE_LCD_PARALLEL
@@ -29,9 +29,13 @@
 #define LCD_PIN_D7              7
 #define LCD_PIN_V0              10         // through 1k, with 10 uF to ground
 #endif
+#ifndef LCD_PIN_LIGHT
+#define LCD_PIN_LIGHT           4          // the backlight's K. With K on ground this pin does nothing
+#endif
 #define LCD_PIN_BUTTON          9          // BOOT. Only decides how the chip starts while it starts
 
 #define LCD_PWM_HZ              20000      // the 1k and 10 uF let through less than a 1000th of this
+#define LCD_LIGHT_HZ            1000       // faster than the eye, and few enough edges to stay quiet
 #define LCD_CONTRAST            90         // until one has been chosen: V0 at about 0.6 V
 #define LCD_NOT_CHOSEN          255
 #define LCD_REPAIR_MS           10000      // how often the LCD is set up again
@@ -40,15 +44,19 @@
 #define LCD_SWEEPS              6          // two minutes, then it goes on with LCD_CONTRAST
 
 #include "hd44780.h"
+#include <driver/gpio.h>
 
 struct {
   uint32_t crc32;
   uint8_t  contrast;                       // 0 to 100, or LCD_NOT_CHOSEN
+  uint8_t  light;                          // the backlight, 0 or 1
+  uint8_t  brightness;                     // 1 to 100, while it is on
 } LcdSettings;
 
 struct {
   lcd_t      lcd;
   bool       ready = false;                // the pins are ours and the LCD has been set up
+  bool       dimmable = false;             // the backlight's pin is ours
   bool       loaded = false;               // LcdSettings is filled in
   bool       user = false;                 // somebody has sent text: no more start-up screen
   bool       power = true;
@@ -56,6 +64,7 @@ struct {
   uint8_t    down = 0;                     // for how many ticks it has been down
   uint8_t    sweeps = 0;                   // left to do. 0: not looking for a contrast
   uint8_t    contrast = LCD_CONTRAST;      // on the pin now
+  uint8_t    light = 0;                    // brightness on the pin now
   uint32_t   step_ms = 0;
   uint32_t   repair_ms = 0;
   lcd_page_t text;                         // what DisplayText has put there
@@ -70,6 +79,8 @@ void LcdSettingsLoad(bool erase) {
   Lcd.loaded = true;
   memset(&LcdSettings, 0, sizeof(LcdSettings));
   LcdSettings.contrast = LCD_NOT_CHOSEN;
+  LcdSettings.light = 1;
+  LcdSettings.brightness = 100;
 
   char key[] = XDRV_74_KEY;
   if (erase) {
@@ -83,7 +94,12 @@ void LcdSettingsLoad(bool erase) {
   if (!root) { return; }
   LcdSettings.crc32 = root.getUInt(PSTR("Crc"), 0);
   uint32_t contrast = root.getUInt(PSTR("Contrast"), LCD_NOT_CHOSEN);
+  // Kept by 0.1.0, whose steps were four times this size: its 95 is 80 here
+  if (contrast <= 100 && !root[PSTR("Light")]) { contrast = (contrast > 75) ? 4 * contrast - 300 : 0; }
   LcdSettings.contrast = (contrast <= 100) ? contrast : LCD_NOT_CHOSEN;
+  LcdSettings.light = root.getUInt(PSTR("Light"), 1) ? 1 : 0;
+  uint32_t brightness = root.getUInt(PSTR("Brightness"), 100);
+  LcdSettings.brightness = (brightness >= 1 && brightness <= 100) ? brightness : 100;
 }
 
 void LcdSettingsSave(void) {
@@ -91,9 +107,10 @@ void LcdSettingsSave(void) {
   uint32_t crc32 = GetCfgCrc32((uint8_t*)&LcdSettings +4, sizeof(LcdSettings) -4);
   if (crc32 == LcdSettings.crc32) { return; }
   LcdSettings.crc32 = crc32;
-  Response_P(PSTR("{\"" XDRV_74_KEY "\":{\"Crc\":%u,\"Contrast\":%u}}"), LcdSettings.crc32, LcdSettings.contrast);
+  Response_P(PSTR("{\"" XDRV_74_KEY "\":{\"Crc\":%u,\"Contrast\":%u,\"Light\":%u,\"Brightness\":%u}}"),
+             LcdSettings.crc32, LcdSettings.contrast, LcdSettings.light, LcdSettings.brightness);
   if (!UfsJsonSettingsWrite(ResponseData())) {
-    AddLog(LOG_LEVEL_ERROR, PSTR("LCD: Could not save the contrast"));
+    AddLog(LOG_LEVEL_ERROR, PSTR("LCD: Could not save the settings"));
   }
 }
 
@@ -118,9 +135,34 @@ void LcdWait(void *ctx, uint32_t us) {
   }
 }
 
+// Not analogWrite(): from here that is Arduino's, which sets the pin up again with 8 bits and 1 kHz
+// of its own. Tasmota means to replace it with this one when linking, but that doesn't happen here.
+void LcdPwm(uint32_t pin, uint32_t duty) {
+  analogWritePhase(pin, duty, 0);
+}
+
 void LcdContrast(uint32_t contrast) {
   Lcd.contrast = contrast;
-  analogWrite(LCD_PIN_V0, lcd_duty(contrast));
+  LcdPwm(LCD_PIN_V0, lcd_duty(contrast));
+}
+
+void LcdLight(void) {
+  if (!Lcd.dimmable) { return; }
+  // With "Power" off there is no text to light. While looking for the contrast, there always is
+  uint32_t light = (Lcd.sweeps || (Lcd.power && LcdSettings.light)) ? LcdSettings.brightness : 0;
+  if (light == Lcd.light) { return; }
+  Lcd.light = light;
+  LcdPwm(LCD_PIN_LIGHT, lcd_light(light));
+}
+
+void LcdLightBegin(void) {
+  if (TasmotaGlobal.gpio_pin[LCD_PIN_LIGHT]) { return; }
+  analogAttach(LCD_PIN_LIGHT);
+  analogWriteFreqRange(LCD_LIGHT_HZ, 1023, LCD_PIN_LIGHT);
+  LcdPwm(LCD_PIN_LIGHT, lcd_light(0));
+  // This pin starts out set for 10 mA, and a backlight takes about 20. At its strongest it sinks 28 mA
+  gpio_set_drive_capability((gpio_num_t)LCD_PIN_LIGHT, GPIO_DRIVE_CAP_3);
+  Lcd.dimmable = true;
 }
 
 void LcdBegin(void) {
@@ -144,6 +186,8 @@ void LcdBegin(void) {
   analogAttach(LCD_PIN_V0);
   analogWriteFreqRange(LCD_PWM_HZ, 1023, LCD_PIN_V0);
 
+  LcdLightBegin();
+
   memset(Lcd.text, ' ', sizeof(Lcd.text));
   memset(Lcd.lcd.page, ' ', sizeof(Lcd.lcd.page));
   Lcd.lcd.pins = LcdPins;
@@ -160,6 +204,7 @@ void LcdBegin(void) {
   } else {
     LcdContrast(LcdSettings.contrast);
   }
+  LcdLight();
   AddLog(LOG_LEVEL_INFO, PSTR("LCD: Contrast %d%s"), Lcd.contrast, Lcd.sweeps ? PSTR(", not chosen yet: press BOOT when the text is clear") : "");
 }
 
@@ -243,6 +288,7 @@ void LcdTick(void) {                       // every 50 ms
     LcdStartScreen();
   }
   lcd_show(&Lcd.lcd, Lcd.next, Lcd.power || Lcd.sweeps);
+  LcdLight();
   if (TimeReached(Lcd.repair_ms)) {
     Lcd.repair_ms = millis() + LCD_REPAIR_MS;
     lcd_setup(&Lcd.lcd, false);
@@ -283,10 +329,10 @@ bool Xdsp01(uint32_t function) {
 \*********************************************************************************************/
 
 const char kLcdCommands[] PROGMEM = "Lcd|"  // Prefix
-  "|Contrast|Sweep";
+  "|Contrast|Sweep|Backlight|Brightness";
 
 void (* const LcdCommand[])(void) PROGMEM = {
-  &CmndLcd, &CmndLcdContrast, &CmndLcdSweep };
+  &CmndLcd, &CmndLcdContrast, &CmndLcdSweep, &CmndLcdBacklight, &CmndLcdBrightness };
 
 String LcdLine(uint32_t row) {             // what is on the LCD, as UTF-8
   String line;
@@ -302,9 +348,10 @@ String LcdLine(uint32_t row) {             // what is on the LCD, as UTF-8
 
 void CmndLcd(void) {
   if (!Lcd.ready) { return; }
-  Response_P(PSTR("{\"%s\":{\"Line1\":\"%s\",\"Line2\":\"%s\",\"On\":%d,\"Contrast\":%d,\"Chosen\":%d,\"Sweep\":%d}}"), XdrvMailbox.command,
+  Response_P(PSTR("{\"%s\":{\"Line1\":\"%s\",\"Line2\":\"%s\",\"On\":%d,\"Contrast\":%d,\"Chosen\":%d,\"Sweep\":%d,"
+                  "\"Backlight\":%d,\"Brightness\":%d}}"), XdrvMailbox.command,
              EscapeJSONString(LcdLine(0).c_str()).c_str(), EscapeJSONString(LcdLine(1).c_str()).c_str(),
-             Lcd.lcd.on, Lcd.contrast, LCD_NOT_CHOSEN != LcdSettings.contrast, Lcd.sweeps > 0);
+             Lcd.lcd.on, Lcd.contrast, LCD_NOT_CHOSEN != LcdSettings.contrast, Lcd.sweeps > 0, LcdSettings.light, LcdSettings.brightness);
 }
 
 void CmndLcdContrast(void) {               // LcdContrast 0 to 100
@@ -317,6 +364,24 @@ void CmndLcdSweep(void) {                  // LcdSweep 1 looks for the contrast,
   if (!Lcd.ready) { return; }
   if (0 == XdrvMailbox.payload || 1 == XdrvMailbox.payload) { LcdSweep(XdrvMailbox.payload); }
   ResponseCmndNumber(Lcd.sweeps > 0);
+}
+
+void CmndLcdBacklight(void) {              // LcdBacklight 0 is off, 1 on, 2 the other way round
+  if (!Lcd.dimmable) { return; }
+  if (XdrvMailbox.payload >= 0 && XdrvMailbox.payload <= 2) {
+    LcdSettings.light = (2 == XdrvMailbox.payload) ? !LcdSettings.light : XdrvMailbox.payload;
+    LcdLight();
+  }
+  ResponseCmndStateText(LcdSettings.light);
+}
+
+void CmndLcdBrightness(void) {             // LcdBrightness 1 to 100
+  if (!Lcd.dimmable) { return; }
+  if (XdrvMailbox.payload >= 1 && XdrvMailbox.payload <= 100) {
+    LcdSettings.brightness = XdrvMailbox.payload;
+    LcdLight();
+  }
+  ResponseCmndNumber(LcdSettings.brightness);
 }
 
 /*********************************************************************************************\

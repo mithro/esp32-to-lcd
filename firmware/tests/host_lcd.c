@@ -27,4 +27,5 @@ void host_print(int row, int col, const char *text) { lcd_print(page, row, col, 
 void host_blank(void) { memset(page, ' ', sizeof(page)); }
 int host_show(int on) { return lcd_show(&lcd, page, on); }
 uint32_t host_duty(uint32_t contrast) { return lcd_duty(contrast); }
+uint32_t host_light(uint32_t brightness) { return lcd_light(brightness); }
 void host_byte(int rs, int value) { lcd_byte(&lcd, rs, value); }
