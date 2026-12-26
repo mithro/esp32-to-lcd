@@ -23,7 +23,7 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 | 1. Wiring | text can be read on a 1602A (2026-12-26), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
 | 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, BOOT button, restart, power cut. 0.2.0 runs on a SuperMini and answers over USB (2026-12-26) |
-| 4. Still to try on a board | 0.3.0 and its screens; the backlight on pin 4; Wi-Fi and MQTT |
+| 4. Still to try on a board | 0.3.0 and 0.4.0 with their screens and web page; the backlight on pin 4; Wi-Fi and MQTT |
 
 ## Wiring
 
@@ -77,9 +77,20 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
    If nobody pressed BOOT, it also says `Contrast not set`, `BOOT: try levels`. BOOT starts that again at any time.
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
    commands with placeholders. Or join the network that the LCD names in the first minutes after each start, and open the
-   address it shows. Once it is connected, it shows its address in your network.
+   address it shows. Once it is connected, it says `Open in browser:` and its address.
 
 [docs/screens.md](docs/screens.md) has every screen, and what it means.
+
+## The web page
+
+Open the address that the LCD shows, on a phone or a computer. Under Tasmota's own button there is a box *LCD*:
+
+* **Contrast** and **Backlight brightness**, two sliders. They take effect as you move them, and are kept 2 seconds after you
+  stop.
+* **Backlight on**, a switch. It and the brightness need K on pin 4.
+* **Text on the LCD**, two lines of 16. With both empty, the LCD goes back to its own screens.
+
+Set a `WebPassword`, or everybody in your network can do the same.
 
 ## Showing text
 

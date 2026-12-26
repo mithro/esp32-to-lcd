@@ -17,7 +17,7 @@ conventions unless there is a reason not to.
 - USB must connect at any time, whether or not a computer was there at the start.
 - The LCD says what it is doing and what to press, in words, for somebody who has read nothing. Each new screen goes into
   `docs/screens.md` and `firmware/tests/test_ui.py`.
-- `hd44780.h` and `lcd_ui.h` stay free of Tasmota and Arduino, so the tests can run it.
+- `hd44780.h`, `lcd_ui.h` and `lcd_web.h` stay free of Tasmota and Arduino, so the tests can run it.
 - `usb-console.patch`, `save-before-restart.patch` and `hide-passwords.patch` are
   esp32-to-uart's. Change them there first.
 - Say what has been tested on hardware and what hasn't.
