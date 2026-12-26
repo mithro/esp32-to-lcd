@@ -5,7 +5,8 @@ Tasmota for an ESP32-C3 SuperMini with a 1602A character LCD, wired as in
 
 > [!NOTE]
 > 0.4.1 was tried on one SuperMini (ESP32-C3 v0.4) with a 1602A on 2026-12-27: the text is clear at contrast 60, it is on
-> Wi-Fi and MQTT, and the web page's two sliders answer. The backlight on GPIO4 hasn't been tried on a board. See *Test* for what has been checked without one.
+> Wi-Fi and MQTT, and it answers what the web page's two sliders send. The backlight on GPIO4, moving the sliders in a
+> browser, and text over MQTT haven't been tried on a board. See *Test* for what has been checked without one.
 
 | Folder | |
 |---|---|

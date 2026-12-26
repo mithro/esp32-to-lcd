@@ -22,8 +22,8 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 |---|---|
 | 1. Wiring | the text is clear on a 1602A, at contrast 60 (2026-12-27), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
-| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.4.1 runs on a SuperMini, on Wi-Fi and MQTT, and the web page's two sliders answer (2026-12-27) |
-| 4. Still to try on a board | the backlight on pin 4; text over MQTT; going on for long with the Wi-Fi away |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.4.1 runs on a SuperMini, on Wi-Fi and MQTT, and it answers what the web page's two sliders send (2026-12-27) |
+| 4. Still to try on a board | the backlight on pin 4; moving the sliders in a browser; text over MQTT; going on for long with the Wi-Fi away |
 
 ## Wiring
 
@@ -70,8 +70,10 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
    This opens the board's console over USB, and Ctrl+] leaves it:
 
    ```
-   uvx --from pyserial pyserial-miniterm --echo --eol LF --dtr 0 --rts 0 /dev/ttyACM0 115200
+   uvx --from pyserial pyserial-miniterm --echo --eol LF /dev/ttyACM0 115200
    ```
+
+   Opening it can restart the board. It then shows its own text again, not what `DisplayText` sent.
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
    commands with placeholders. Once it is connected, it says `Open in browser:` and its address.
 
