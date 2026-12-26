@@ -1,0 +1,26 @@
+# Settings for the board, one command per line. Lines with # are comments:
+# don't send those. Copy this file to config/<name>.txt and fill it in there:
+# git ignores everything in config/ but this example, so that passwords stay
+# out of the repository.
+
+# --- Wi-Fi and name ---
+Backlog SSID1 your-wifi-name; Password1 your-wifi-password
+Hostname example-lcd
+WebPassword a-long-password
+
+# --- MQTT: text comes in on cmnd/example-lcd/DisplayText ---
+Backlog MqttHost 192.0.2.10; MqttUser your-mqtt-user; MqttPassword your-mqtt-password
+Topic example-lcd
+
+# --- syslog, if you want its log there ---
+LogHost 192.0.2.10
+LogPort 514
+SysLog 2
+
+# --- clock, for [t] and [T] in a text ---
+NtpServer1 pool.ntp.org
+# Timezone 99 with TimeStd and TimeDst sets daylight saving: see Tasmota's docs
+Timezone +00:00
+
+# --- contrast, if you know it. The BOOT button does the same ---
+# LcdContrast 85

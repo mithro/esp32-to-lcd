@@ -1,0 +1,130 @@
+# esp32-to-lcd
+
+> [!CAUTION]
+> **AI in use, use at own risk.**
+
+An **ESP32-C3 SuperMini** and a **1602A character LCD**, the common 16x2 one with 16 pins and no I2C
+board. It runs Tasmota, and shows text that comes over MQTT, HTTP or USB:
+
+```
+DisplayText [z]Oven[l2c1]21.5 °C
+```
+
+The firmware also sets the LCD's contrast, so no potentiometer is needed: a resistor and a
+capacitor do.
+
+This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
+[esp32-to-uart](https://github.com/mithro/esp32-to-uart) and follows their layout.
+
+## Status
+
+**Not tried on a board yet.**
+
+| Step | State |
+|---|---|
+| 1. Wiring | drawn, not tried |
+| 2. Driver | the right text, at the right speed, on a simulated LCD |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, BOOT button, restart, power cut |
+| 4. Still to try on a board | everything above on a real LCD; Wi-Fi, MQTT and USB |
+
+## Wiring
+
+![Wiring of the LCD to an ESP32-C3 SuperMini](docs/images/wiring.svg)
+
+| Wire | LCD | SuperMini | What it carries |
+|---|---|---|---|
+| black | VSS, RW, K | G | ground. RW on ground: the LCD is only written to |
+| red | VDD, A | 5V | power, and the backlight |
+| brown | V0 | 10 (GPIO10), through **1k** | contrast. **10 µF** from V0 to G, its plus side on V0 |
+| orange | RS | 0 (GPIO0) | command or text |
+| yellow | E | 1 (GPIO1) | "take it now" |
+| green | D4 | 3 (GPIO3) | data |
+| blue | D5 | 5 (GPIO5) | data |
+| grey | D6 | 6 (GPIO6) | data |
+| white | D7 | 7 (GPIO7) | data |
+
+* **RW must be on G.** On anything else the LCD could put 5 V on the ESP32's pins, which take
+  3.3 V.
+* **Look for a resistor at the backlight** (A and K) before you connect A to 5V. With none on the LCD's
+  board, put 100 ohm in that wire.
+* D0 to D3 stay empty.
+* Unplug USB before you move a wire.
+
+[docs/wiring.md](docs/wiring.md) says why these pins, and what to look at if there is no text.
+
+## Getting started
+
+1. Wire it, with USB unplugged.
+2. [Build the firmware and write it to the SuperMini](firmware/README.md).
+3. The LCD now goes through its contrasts, from the darkest to blank, one a second, with the number on
+   it:
+
+   ```
+   Contrast      85
+   Press BOOT: keep
+   ```
+
+   **Press the SuperMini's BOOT button when it is easy to read.** That one is kept. This needs no
+   Wi-Fi and no computer.
+4. After that it shows the version, and how long it has been running. The seconds going up mean that
+   all is well:
+
+   ```
+   ESP32 LCD  0.1.0
+   No WiFi  0:00:42
+   ```
+5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
+   commands with placeholders. Line 2 then shows the address.
+
+## Showing text
+
+Send Tasmota's `DisplayText` to the MQTT topic `cmnd/<Topic>/DisplayText`, to `/cm?cmnd=` over HTTP, or
+type it on the web page's *Console* or over USB. The first text takes the place of the start-up screen.
+
+| | |
+|---|---|
+| `DisplayText [z]Hello` | clear, then write. Without `[z]`, what isn't written over stays |
+| `DisplayText [l2c1]Hello` | from line 2, column 1. `[l2c1p16]` clears the rest of the line |
+| `DisplayText [z]A long text goes on in line 2` | what doesn't fit on two lines is left out |
+| `DisplayText [z][tS][l2c1][T]` | the time and the date, once |
+| `DisplayClear` | clear |
+| `Power 0`, `Power 1` | text off and on. The backlight stays on: it is wired to 5V |
+
+`°` and `µ` can be sent as they are. The LCD has no other accents or signs, and shows `?` for them. Its own
+characters go in by number: `~7E` is an arrow to the right on most of them.
+
+The LCD forgets its text when the power goes. To keep a clock on it, for example, Tasmota's rules can send
+the text:
+
+```
+Rule1 ON Time#Minute DO DisplayText [l1c1][t] ENDON
+Rule1 1
+```
+
+## Contrast
+
+| | |
+|---|---|
+| `LcdContrast` | what it is now |
+| `LcdContrast 85` | set and keep it: 0 is blank, 100 the darkest |
+| `LcdSweep 1` | go through them again, for two minutes at most. The BOOT button does the same |
+| `Lcd` | what is on the LCD, and the contrast |
+
+## What is in here
+
+| | |
+|---|---|
+| [docs/wiring.md](docs/wiring.md) | the wiring, and why |
+| [firmware/](firmware/README.md) | the driver, settings and patches for Tasmota, build, flash and tests |
+| [config/example.txt](config/example.txt) | settings with placeholders |
+| [scripts/draw_wiring.py](scripts/draw_wiring.py) | draws the diagram: `uv run scripts/draw_wiring.py` |
+
+## Licence
+
+Everything in this repository is Apache 2.0, see [LICENSE](LICENSE), except
+`firmware/patches/`, which changes Tasmota and is GPL-3.0 like Tasmota itself.
+
+Tasmota is GPL-3.0 and is not included here: the build fetches it. **Firmware
+built from the two together is GPL-3.0**, so whoever passes on a built image
+has to offer its source: this repository and the Tasmota release that
+[firmware/build.py](firmware/build.py) names.
