@@ -22,7 +22,7 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 |---|---|
 | 1. Wiring | text can be read on a 1602A (2026-12-26), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
-| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, BOOT button, restart, power cut. 0.3.0 runs on a SuperMini and answers over USB (2026-12-26) |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.3.0 runs on a SuperMini and answers over USB (2026-12-26) |
 | 4. Still to try on a board | 0.4.1, its screens and its web page; the backlight on pin 4; Wi-Fi and MQTT |
 
 ## Wiring
@@ -57,25 +57,16 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 1. Wire it, with USB unplugged.
 2. [Build the firmware and write it to the SuperMini](firmware/README.md).
-3. The LCD now says that it will try each contrast level, and what to do:
+3. The LCD shows its version, and then how it stands with the Wi-Fi. **Nothing needs to be pressed**, and it runs like this for
+   as long as you like, also without any Wi-Fi:
 
    ```
-   Trying contrast      Is this clear?
-   level 75%            Then press BOOT
+   ESP32 LCD  0.4.1     WiFi not set up
+   Starting             On for   0:00:42
    ```
 
-   **Press the SuperMini's BOOT button when the text looks clear.** That level is kept, and the LCD says so. Each
-   level stays for 5 seconds, from the darkest to a pale one and back. The percentage is how dark it is, not a time.
-   This needs no Wi-Fi and no computer.
-4. After that it says how to set up the Wi-Fi: which network to join with a phone or a computer, and which address to open
-   there.
-
-   ```
-   WiFi not set up.     tasmota-0A1B2C-6     and then open
-   To do it, join       956                  192.0.2.1
-   ```
-
-   If nobody pressed BOOT, it also says `Contrast not set`, `BOOT: try levels`. BOOT starts that again at any time.
+   In between it names the network to join for setting up the Wi-Fi, and the address to open there.
+4. If the text is hard to read, set the contrast on the web page or with `LcdContrast`. It starts out at 60, of 100.
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
    commands with placeholders. Once it is connected, it says `Open in browser:` and its address.
 
@@ -123,7 +114,7 @@ Rule1 1
 |---|---|
 | `LcdContrast` | what it is now |
 | `LcdContrast 85` | set and keep it: 0 is blank, 100 the darkest. 60 until one is chosen |
-| `LcdSweep 1` | try the levels again, for two minutes at most. The BOOT button does the same. `LcdSweep 0` stops |
+| `LcdSweep 1` | show the levels from 100 to 40 and back, 5 seconds each, to find the one you like. It ends by itself after two minutes, changes nothing, and `LcdSweep 0` stops it |
 | `Lcd` | what it is doing, in words, what is on the LCD, and the settings |
 
 ## Backlight

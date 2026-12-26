@@ -20,8 +20,8 @@ yet. The colours are only the ones in the drawing. Any wires do.
 
 ## If there is no text
 
-A new board tries its contrast levels by itself, 5 seconds each, so wait a minute before you
-judge it. Later on, the BOOT button starts that again.
+First look whether it is only the contrast: `LcdSweep 1`, over USB, shows each level for 5 seconds, from the darkest to a pale one
+and back.
 
 | What you see | What to look at |
 |---|---|
@@ -105,7 +105,7 @@ With K on G everything else works the same, and pin 4 does nothing.
 ## Why these pins
 
 * **GPIO2, GPIO8 and GPIO9** decide how the chip starts, and an LCD on them could keep it from starting. GPIO9 is
-  the BOOT button, which the firmware reads once it is running.
+  the BOOT button. The firmware doesn't use it.
 * **GPIO18 and GPIO19** are USB, and **GPIO20 and GPIO21** the serial port.
 * That leaves GPIO0, 1, 3, 4, 5, 6, 7 and 10. The LCD needs all eight, with its backlight.
 
