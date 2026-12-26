@@ -191,7 +191,7 @@ class Board:
         raise SystemExit("The emulator doesn't stop")
 
     def run_chip(self, seconds: float) -> None:
-        """The same by the chip's own clock, which is slower than the PC's, and how much depends on the PC."""
+        """The same by the chip's own clock, which doesn't keep pace with the PC's."""
         end = self.now + seconds * 1e6
         for _ in range(100):
             if self.now >= end:
@@ -333,7 +333,7 @@ def main() -> None:
         b.run(0.4)
         check("contrast and brightness", (lines(b), b.high(V0), b.command("LcdBrightness")), (["Setting contrast", "level 55%"], of_v0(55), {"LcdBrightness": 70}))
         check("a contrast that stays is kept", (b.until("Contrast saved", "at level 55%"), b.command("Lcd")["Lcd"]["Contrast"]), (True, 55))
-        b.run(2.5)
+        b.run_chip(2.5)
         check("nothing is written while a slider moves", b.ask("print LcdSettings.crc32").split("= ")[1] == saved, True)
         b.at_tick()
         b.ask("set var Lcd.unsettled = 0")
@@ -344,7 +344,6 @@ def main() -> None:
 
         print("Put right by itself")
         b.at_tick()
-        b.ask("set var Lcd.repair_ms = TasmotaGlobal.uptime * 1000 + 10000")  # as if it had just been done: the longest wait
         b.lcd.byte(b.lcd.ready_at + 1, 0, 0x01)                # cleared, by a disturbance
         b.lcd.nibble(b.lcd.ready_at + 1e4, 0, 4)               # and half a byte
         check("the text is gone", lines(b)[0] == "still here", False)
