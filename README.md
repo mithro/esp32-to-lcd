@@ -22,8 +22,8 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 |---|---|
 | 1. Wiring | text can be read on a 1602A (2026-12-26), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
-| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, BOOT button, restart, power cut. 0.2.0 runs on a SuperMini and answers over USB (2026-12-26) |
-| 4. Still to try on a board | 0.3.0 and its screens; the backlight on pin 4; Wi-Fi and MQTT |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, BOOT button, restart, power cut. 0.3.0 runs on a SuperMini and answers over USB (2026-12-26) |
+| 4. Still to try on a board | the screens of 0.3.1; the backlight on pin 4; Wi-Fi and MQTT |
 
 ## Wiring
 
@@ -67,17 +67,17 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
    **Press the SuperMini's BOOT button when the text looks clear.** That level is kept, and the LCD says so. Each
    level stays for 5 seconds, from the darkest to a pale one and back. The percentage is how dark it is, not a time.
    This needs no Wi-Fi and no computer.
-4. After that it says how it stands with the Wi-Fi, in turns:
+4. After that it says how to set up the Wi-Fi: which network to join with a phone or a computer, and which address to open
+   there.
 
    ```
-   WiFi not set up      To set up WiFi,
-   On for   0:00:42     restart me
+   WiFi not set up.     tasmota-0A1B2C-6     and then open
+   To do it, join       956                  192.0.2.1
    ```
 
    If nobody pressed BOOT, it also says `Contrast not set`, `BOOT: try levels`. BOOT starts that again at any time.
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
-   commands with placeholders. Or join the network that the LCD names in the first minutes after each start, and open the
-   address it shows. Once it is connected, it shows its address in your network.
+   commands with placeholders. Once it is connected, it shows its address in your network.
 
 [docs/screens.md](docs/screens.md) has every screen, and what it means.
 
