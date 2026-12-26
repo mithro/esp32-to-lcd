@@ -16,6 +16,7 @@ jobs:
   host-tests:
     name: Drive a simulated LCD on a PC
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Install uv
@@ -28,6 +29,7 @@ jobs:
   build:
     name: Build tasmota32c3-lcd and run it in the emulator
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Install uv
