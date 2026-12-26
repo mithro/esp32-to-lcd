@@ -284,7 +284,7 @@ def main() -> None:
         check("then the WiFi", (b.until("To set up WiFi,", "restart me"), b.command("Lcd")["Lcd"]["State"]), (True, "WiFi not set up"))
 
         print("Commands")
-        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.3.0)")
+        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.4.0)")
         check("template", b.command("Template")["NAME"], "ESP32 to LCD")
         b.command("DisplayText Hello from MQTT, on two lines")
         check("long text", lines(b), ["Hello from MQTT,", " on two lines"])
@@ -317,6 +317,18 @@ def main() -> None:
         b.command("LcdSweep 0")
         check("LcdSweep 0", (lines(b)[0], b.high(V0), b.light), ("still here", 14.0, 0.0))
 
+        print("The sliders of the web page, from where their requests come in")
+        b.at_tick()
+        b.ask("set var Lcd.ui.phase = 3")                      # UI_HAND
+        b.ask("set var Lcd.ui.level = 55")
+        b.ask("set var LcdSettings.brightness = 70")
+        b.ask("set var Lcd.unsettled = 40")
+        b.run(0.4)
+        check("contrast and brightness", (lines(b), b.high(V0), b.command("LcdBrightness")), (["Setting contrast", "level 55%"], of_v0(55), {"LcdBrightness": 70}))
+        check("a contrast that stays is kept", (b.until("Contrast saved", "at level 55%"), b.command("Lcd")["Lcd"]["Chosen"]), (True, 1))
+        b.command("Backlog LcdContrast 72; LcdBrightness 50", 1)
+        b.until("still here", "")
+
         print("Put right by itself")
         b.lcd.byte(b.lcd.ready_at + 1, 0, 0x01)                # cleared, by a disturbance
         b.lcd.nibble(b.lcd.ready_at + 1e4, 0, 4)               # and half a byte
@@ -328,7 +340,7 @@ def main() -> None:
         b.command("Restart 1", 0.1)
         b.until_restart()
         b.press(down=False)
-        check("start-up screen", b.until("ESP32 LCD  0.3.0", "Starting"), True)
+        check("start-up screen", b.until("ESP32 LCD  0.4.0", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
         check("the LCD's own complaints", b.lcd.faults, [])
         b.close()
@@ -336,7 +348,7 @@ def main() -> None:
         print("After a power cut")
         b = Board(args.qemu, flash, args.port + 1)
         b.press(down=False)
-        check("start-up screen", b.until("ESP32 LCD  0.3.0", "Starting"), True)
+        check("start-up screen", b.until("ESP32 LCD  0.4.0", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
         b.press(down=True)
         check("BOOT starts trying again", (lines(b), b.high(V0)), (["Next: I try each", "contrast level"], 14.0))

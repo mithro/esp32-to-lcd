@@ -146,7 +146,7 @@ def test_no_contrast_yet_is_said_between_the_others(screen):
     s.until("Contrast not set", "BOOT: try levels")
     s.take()
     s.run(15.9)
-    assert s.take() == [("Contrast not set", "BOOT: try levels"), ("My address:", "192.0.2.7"),
+    assert s.take() == [("Contrast not set", "BOOT: try levels"), ("Open in browser:", "192.0.2.7"),
                         ("Contrast not set", "BOOT: try levels"), ("WiFi connected", "Example")]
 
 
@@ -155,7 +155,7 @@ def test_no_contrast_yet_is_said_between_the_others(screen):
     (SETUP, "tasmota-0A1B2C-6956", "192.0.2.1", "WiFi not set up, set-up network open",
      [("WiFi not set up.", "To do it, join"), ("tasmota-0A1B2C-6", "956"), ("and then open", "192.0.2.1")]),
     (CONNECTING, "Example", "", "WiFi connecting", [("WiFi connecting", "On for   0:00:0"), ("Trying to join", "Example")]),
-    (CONNECTED, "Example", "192.0.2.7", "WiFi connected", [("My address:", "192.0.2.7"), ("WiFi connected", "Example")]),
+    (CONNECTED, "Example", "192.0.2.7", "WiFi connected", [("Open in browser:", "192.0.2.7"), ("WiFi connected", "Example")]),
 ])
 def test_the_wifi(screen, net, ssid, ip, state, want):
     s = screen(chosen=60, net=net, ssid=ssid, ip=ip, start=0)
@@ -175,7 +175,7 @@ def test_a_change_of_the_wifi_shows_at_once(screen):
     s.run(9)
     s.net(CONNECTED, "Example", "192.0.2.7")
     s.run(0)
-    assert s.lines == ("My address:", "192.0.2.7")
+    assert s.lines == ("Open in browser:", "192.0.2.7")
 
 
 def test_text_stays_until_boot_is_pressed(screen):
@@ -222,3 +222,42 @@ def test_every_screen_fits_and_is_never_blank(screen):
     s.run(200)
     assert all(one and two for _, _, one, two in s.seen)
     assert s.b.lcd.faults == []
+
+
+def test_a_slider_is_kept_once_it_stays(screen):
+    s = screen(chosen=60)
+    s.run(3)
+    for level in range(61, 75):
+        s.ui.host_ui_slide(level, s.now)
+        s.run(0.3)
+        assert (s.lines, s.level, s.saved) == (("Setting contrast", f"level {level}%"), level, [])
+    assert s.state == "setting contrast"
+    s.run(2)
+    assert (s.lines, s.level, s.saved) == (("Contrast saved", "at level 74%"), 74, [74])
+    s.run(20)
+    assert (s.level, s.saved) == (74, [74])
+
+
+def test_a_slider_stops_the_trying(screen):
+    s = screen()
+    s.until("Trying contrast", "level 80%")
+    s.ui.host_ui_slide(50, s.now)
+    s.run(9)
+    assert s.saved == [50] and s.state == "contrast saved"
+
+
+def test_two_lines_from_the_page(screen):
+    s = screen(chosen=60, net=CONNECTED, ssid="Example", ip="192.0.2.7")
+    s.run(3)
+    s.ui.host_ui_lines(b"Oven", b"21.5 \xc2\xb0C")
+    s.run(0)
+    assert s.lines == ("Oven", "21.5 °C")
+    s.ui.host_ui_lines(b"", b"only here")
+    s.run(0)
+    assert s.lines == ("", "only here")
+    s.ui.host_ui_lines(b"0123456789abcdefXY", b"second")
+    s.run(0)
+    assert s.lines == ("0123456789abcdef", "XYcond")
+    s.ui.host_ui_lines(b"", b"")
+    s.run(0)
+    assert s.state == "WiFi connected" and s.lines[0] in ("Open in browser:", "WiFi connected")

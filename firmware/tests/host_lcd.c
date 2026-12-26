@@ -42,6 +42,8 @@ void host_ui_net(int net, const char *s, const char *i, const char *v) {
 }
 void host_ui_press(uint32_t now) { ui_press(&ui, now); }
 void host_ui_choose(int level, uint32_t now) { ui_choose(&ui, level, now); }
+void host_ui_slide(int level, uint32_t now) { ui_slide(&ui, level, now); }
+void host_ui_lines(const char *one, const char *two) { ui_text(&ui, one, two); }
 void host_ui_sweep(int on, uint32_t now) { ui_phase(&ui, on ? UI_EXPLAIN : UI_NORMAL, now); }
 void host_ui_text(const char *t) { memset(ui.text, ' ', sizeof(ui.text)); lcd_print(ui.text, 0, 0, t); ui.user = true; }
 int host_ui_tick(uint32_t now) {       /* returns the contrast. The page is then ready for host_show */

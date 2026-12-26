@@ -41,6 +41,7 @@
 
 #include "hd44780.h"
 #include "lcd_ui.h"
+#include "lcd_web.h"
 #include <driver/gpio.h>
 
 struct {
@@ -59,6 +60,7 @@ struct {
   bool       pressed = true;               // BOOT, so that one held since the start doesn't count
   uint8_t    down = 0;                     // for how many ticks it has been down
   uint8_t    contrast = 0;                 // on the pin now
+  uint8_t    unsettled = 0;                // a slider is being moved: ticks to wait before saving
   uint8_t    light = 0;                    // brightness on the pin now
   uint32_t   repair_ms = 0;
   ui_t       ui;                           // what it says, and the contrast
@@ -97,6 +99,7 @@ void LcdSettingsLoad(bool erase) {
 
 void LcdSettingsSave(void) {
   if (!Lcd.loaded) { return; }
+  if (Lcd.unsettled && !TasmotaGlobal.restart_flag) { return; }  // Tasmota asks again a second later
   uint32_t crc32 = GetCfgCrc32((uint8_t*)&LcdSettings +4, sizeof(LcdSettings) -4);
   if (crc32 == LcdSettings.crc32) { return; }
   LcdSettings.crc32 = crc32;
@@ -220,8 +223,7 @@ int LcdNetwork(void) {
   return WifiHasIPv4() ? NET_CONNECTED : NET_CONNECTING;
 }
 
-void LcdTick(void) {                       // every 50 ms
-  if (LcdPressed()) { ui_press(&Lcd.ui, millis()); }
+void LcdShow(void) {
   ui_run(&Lcd.ui, millis());
   LcdContrast(Lcd.ui.level);
   if (Lcd.ui.save) {
@@ -247,6 +249,12 @@ void LcdTick(void) {                       // every 50 ms
     Lcd.repair_ms = millis() + LCD_REPAIR_MS;
     lcd_setup(&Lcd.lcd, false);
   }
+}
+
+void LcdTick(void) {                       // every 50 ms
+  if (Lcd.unsettled) { Lcd.unsettled--; }
+  if (LcdPressed()) { ui_press(&Lcd.ui, millis()); }
+  LcdShow();
 }
 
 bool Xdsp01(uint32_t function) {
@@ -300,12 +308,15 @@ String LcdLine(uint32_t row) {             // what is on the LCD, as UTF-8
   return line;
 }
 
-void CmndLcd(void) {
-  if (!Lcd.ready) { return; }
+void LcdStatus(const char *name) {
   Response_P(PSTR("{\"%s\":{\"State\":\"%s\",\"Line1\":\"%s\",\"Line2\":\"%s\",\"On\":%d,\"Contrast\":%d,\"Chosen\":%d,\"Sweep\":%d,"
-                  "\"Backlight\":%d,\"Brightness\":%d}}"), XdrvMailbox.command,
+                  "\"Backlight\":%d,\"Brightness\":%d}}"), name,
              ui_state(&Lcd.ui, LcdNetwork()), EscapeJSONString(LcdLine(0).c_str()).c_str(), EscapeJSONString(LcdLine(1).c_str()).c_str(),
              Lcd.lcd.on, Lcd.contrast, LCD_NOT_CHOSEN != LcdSettings.contrast, ui_searching(&Lcd.ui), LcdSettings.light, LcdSettings.brightness);
+}
+
+void CmndLcd(void) {
+  if (Lcd.ready) { LcdStatus(XdrvMailbox.command); }
 }
 
 bool LcdNumber(int32_t least) {             // Tasmota also takes words as numbers: "off" is 0, "on" is 1
@@ -350,7 +361,37 @@ void CmndLcdBrightness(void) {             // LcdBrightness 1 to 100
 \*********************************************************************************************/
 
 #ifdef USE_WEBSERVER
-const char HTTP_LCD_STATUS[] PROGMEM = "{s}LCD{m}%s{e}{s} {m}%s{e}{s}Contrast{m}%d{e}";
+const char HTTP_LCD_STATUS[] PROGMEM = "{s}LCD{m}%s{e}{s} {m}%s{e}";
+
+int LcdArg(const char *name, int least, int most) {    // a number from the page, or -1
+  String value = Webserver->arg(name);
+  if (!value.length() || !isdigit(value[0])) { return -1; }
+  int number = value.toInt();
+  return (number >= least && number <= most) ? number : -1;
+}
+
+void LcdWeb(void) {                        // what lcd_web.h sends, and the answer to it
+  if (!HttpCheckPriviledgedAccess()) { return; }
+  int value = LcdArg("c", 0, 100);
+  if (value >= 0) { ui_slide(&Lcd.ui, value, millis()); }
+  value = LcdArg("b", 1, 100);
+  if (value >= 0) {
+    LcdSettings.brightness = value;
+    Lcd.unsettled = 40;                    // 2 s
+  }
+  value = LcdArg("l", 0, 1);
+  if (value >= 0) { LcdSettings.light = value; }
+  if (Webserver->hasArg("t1") || Webserver->hasArg("t2")) {
+    String one = Webserver->arg("t1");
+    String two = Webserver->arg("t2");
+    ui_text(&Lcd.ui, one.c_str(), two.c_str());
+  }
+  LcdShow();                               // so that the answer has it
+  LcdStatus("Lcd");
+  WSContentBegin(200, CT_APP_JSON);
+  WSContentSendRaw_P(ResponseData());
+  WSContentEnd();
+}
 #endif  // USE_WEBSERVER
 
 bool Xdrv74(uint32_t function) {
@@ -375,8 +416,14 @@ bool Xdrv74(uint32_t function) {
 #ifdef USE_WEBSERVER
     case FUNC_WEB_SENSOR:
       if (Lcd.ready) {
-        WSContentSend_P(HTTP_LCD_STATUS, HtmlEscape(LcdLine(0)).c_str(), HtmlEscape(LcdLine(1)).c_str(), Lcd.contrast);
+        WSContentSend_P(HTTP_LCD_STATUS, HtmlEscape(LcdLine(0)).c_str(), HtmlEscape(LcdLine(1)).c_str());
       }
+      break;
+    case FUNC_WEB_ADD_MAIN_BUTTON:
+      if (Lcd.ready) { WSContentSendRaw_P(HTTP_LCD_PAGE); }
+      break;
+    case FUNC_WEB_ADD_HANDLER:
+      if (Lcd.ready) { WebServer_on("/lcd", LcdWeb); }
       break;
 #endif  // USE_WEBSERVER
   }

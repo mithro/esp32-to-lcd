@@ -47,6 +47,7 @@ OVERLAY = {
     "overlay/user_config_override.h": "tasmota/user_config_override.h",
     "driver/hd44780.h": "tasmota/include/hd44780.h",
     "driver/lcd_ui.h": "tasmota/include/lcd_ui.h",
+    "driver/lcd_web.h": "tasmota/include/lcd_web.h",
     "driver/xdrv_74_lcd.ino": "tasmota/tasmota_xdrv_driver/xdrv_74_lcd.ino",
 }
 # esp32-to-uart's: USB stays on without a computer, settings sent just before a restart are

@@ -22,9 +22,10 @@
 #define UI_DARKEST        100       // where trying starts. From there to the palest and back, step by step, as
 #define UI_PALEST         40        // the glass needs a moment to follow, more so after a jump
 #define UI_STEP           5
+#define UI_HAND_MS        2000      // a slider that has been still for this long: that is the one to keep
 #define UI_NOT_CHOSEN     255
 
-enum { UI_START, UI_EXPLAIN, UI_TRY, UI_SAVED, UI_NORMAL };          // what the contrast is up to
+enum { UI_START, UI_EXPLAIN, UI_TRY, UI_HAND, UI_SAVED, UI_NORMAL }; // what the contrast is up to
 enum { NET_NONE, NET_SETUP, NET_CONNECTING, NET_CONNECTED };        // what the Wi-Fi is up to
 
 typedef struct {                    // what it is told
@@ -60,7 +61,7 @@ static void ui_phase(ui_t *u, int phase, uint32_t now) {
     u->level = u->before = UI_DARKEST;
     u->level_since = now;
     u->up = false;
-  } else if (UI_SAVED != phase) {
+  } else if (UI_SAVED != phase && UI_HAND != phase) {
     u->level = (UI_NOT_CHOSEN == u->chosen) ? UI_CONTRAST : u->chosen;
   }
 }
@@ -78,6 +79,11 @@ static void ui_choose(ui_t *u, uint8_t level, uint32_t now) {
   ui_phase(u, UI_SAVED, now);
 }
 
+static void ui_slide(ui_t *u, uint8_t level, uint32_t now) {  // tried by hand, and kept once it stays
+  u->level = level;
+  ui_phase(u, UI_HAND, now);
+}
+
 static bool ui_searching(const ui_t *u) { return UI_EXPLAIN == u->phase || UI_TRY == u->phase; }
 
 static void ui_press(ui_t *u, uint32_t now) {
@@ -87,6 +93,14 @@ static void ui_press(ui_t *u, uint32_t now) {
     bool late = UI_TRY == u->phase && now - u->level_since < UI_LATE_MS;
     ui_choose(u, late ? u->before : u->level, now);
   }
+}
+
+// Somebody's text, line by line. None at all brings its own screens back
+static void ui_text(ui_t *u, const char *one, const char *two) {
+  memset(u->text, ' ', sizeof(u->text));
+  lcd_print(u->text, 1, 0, two);    // first, as a first line that is too long goes on over it
+  lcd_print(u->text, 0, 0, one);
+  u->user = *one || *two;
 }
 
 // What the time that has passed changes
@@ -109,6 +123,9 @@ static void ui_run(ui_t *u, uint32_t now) {
       if (u->level <= UI_PALEST) { u->up = true; }
       u->level = u->up ? u->level + UI_STEP : u->level - UI_STEP;
       u->level_since = now;
+      break;
+    case UI_HAND:
+      if (t >= UI_HAND_MS) { ui_choose(u, u->level, now); }
       break;
     case UI_SAVED:
       if (t >= 2 * UI_PAGE_MS) { ui_phase(u, UI_NORMAL, now); }
@@ -148,7 +165,7 @@ static void ui_network(lcd_page_t page, const ui_in_t *in, uint32_t turn) {
       if (turn % 2) {
         ui_lines(page, "WiFi connected", in->ssid);
       } else {
-        ui_lines(page, "My address:", in->ip);
+        ui_lines(page, "Open in browser:", in->ip);
       }
       break;
     default:
@@ -184,6 +201,10 @@ static void ui_page(ui_t *u, const ui_in_t *in, lcd_page_t page) {
       if (in->now - u->level_since < UI_ASK_MS) { ui_lines(page, "Trying contrast", line); }
       else { ui_lines(page, "Is this clear?", "Then press BOOT"); }
       return;
+    case UI_HAND:
+      snprintf(line, sizeof(line), "level %d%%", u->level);
+      ui_lines(page, "Setting contrast", line);
+      return;
     case UI_SAVED:
       snprintf(line, sizeof(line), "at level %d%%", u->level);
       if (turn % 2) { ui_lines(page, "To change it,", "press BOOT again"); }
@@ -210,6 +231,7 @@ static const char *ui_state(const ui_t *u, int net) {
     case UI_START: return "starting";
     case UI_EXPLAIN: return "about to try contrast levels";
     case UI_TRY: return "trying contrast levels";
+    case UI_HAND: return "setting contrast";
     case UI_SAVED: return "contrast saved";
   }
   if (u->user) { return "showing text"; }

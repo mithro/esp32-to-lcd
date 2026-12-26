@@ -5,7 +5,7 @@ Tasmota for an ESP32-C3 SuperMini with a 1602A character LCD, wired as in
 
 > [!NOTE]
 > 0.2.0 was written to one SuperMini (ESP32-C3 v0.4) on 2026-12-26: it starts, answers over USB, and its text can be read
-> on the LCD. 0.3.0 hasn't been on a board. See *Test* for what has been checked without one.
+> on the LCD. 0.3.0 and 0.4.0 haven't been on a board. See *Test* for what has been checked without one.
 
 | Folder | |
 |---|---|
@@ -26,6 +26,9 @@ display commands.
   byte. The set-up works from there, too. It is done again every 10 seconds, without a flicker, so that a
   disturbance doesn't stay.
 * **`lcd_ui.h`** decides what the LCD says about itself, and what BOOT does: [docs/screens.md](../docs/screens.md).
+* **`lcd_web.h`** is the box *LCD* on Tasmota's main page. It asks `/lcd` for the values every 2 seconds, and sends there what
+  is moved: `c` contrast, `b` brightness, `l` backlight, `t1` and `t2` text. Flash is written once a slider has been still
+  for 2 seconds, not while it moves.
 * **`xdrv_74_lcd.ino`** joins it to Tasmota: the commands, the contrast on GPIO10, the backlight on GPIO4 and the BOOT button. Contrast and backlight are kept in Tasmota's file system. `Reset 1` leaves them
   there, `Reset 4`, `5` and `6` clear them.
 
@@ -52,7 +55,7 @@ uv run firmware/build.py
 
 This fetches Tasmota at the release pinned in `build.py`, adds the driver, applies the patches and
 settings, builds with pioarduino (the PlatformIO fork that Tasmota uses) and puts the
-images in `firmware/dist/`. The branch `firmware-0.3.0` holds built ones.
+images in `firmware/dist/`. The branch `firmware-0.4.0` holds built ones.
 
 ## Write it to a SuperMini
 
@@ -66,12 +69,13 @@ If the board isn't found, hold **BOOT** while you plug it in.
 
 Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page's
 *Firmware Upgrade*. That keeps the settings. `Status 2` shows the version:
-`16.1.0(lcd-0.3.0)` is this firmware's 0.3.0 on Tasmota 16.1.0.
+`16.1.0(lcd-0.4.0)` is this firmware's 0.4.0 on Tasmota 16.1.0.
 
 ## Versions
 
 | | |
 |---|---|
+| 0.4.0 | a web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text |
 | 0.3.0 | the LCD says what it is doing and what to press. Each contrast level stays for 5 seconds, and there is no jump from the palest to the darkest. It shows how to set up the Wi-Fi, and takes the strongest access point at each start (`SetOption56 1`) |
 | 0.2.0 | the backlight on GPIO4. The contrast steps are the size they were meant to be: in 0.1.0 they were four times as big, so that everything below about 85 was blank. A contrast kept by 0.1.0 is converted |
 | 0.1.0 | the first one |
@@ -81,9 +85,11 @@ Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page'
 On a PC, in a few seconds:
 
 ```
-sudo apt install gcc g++
+sudo apt install gcc g++ nodejs
 uv run --no-project --with pytest pytest firmware/tests
 ```
+
+The web page's script runs in Node, on a page and a board that are made up. No browser has shown it yet.
 
 This wires the driver to [a simulated LCD](tests/sim_lcd.py), written from Hitachi's data sheet for the
 HD44780U. It works out the text from the changes on the pins, and reports each pulse that is too short
