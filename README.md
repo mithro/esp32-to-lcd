@@ -66,7 +66,7 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
    ```
 
    In between it names the network to join for setting up the Wi-Fi, and the address to open there.
-4. If the text is hard to read, set the contrast on the web page or with `LcdContrast`. It starts out at 60, of 100.
+4. If the text is hard to read, set the contrast with `LcdContrast` over USB, or on the web page once it is on the Wi-Fi. It starts out at 60, of 100.
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
    commands with placeholders. Once it is connected, it says `Open in browser:` and its address.
 
