@@ -24,3 +24,6 @@ Timezone +00:00
 
 # --- contrast, if you know it. The BOOT button does the same ---
 # LcdContrast 85
+
+# --- backlight, with K on pin 4 ---
+# Backlog LcdBacklight 1; LcdBrightness 100

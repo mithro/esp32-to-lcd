@@ -4,7 +4,8 @@ Tasmota for an ESP32-C3 SuperMini with a 1602A character LCD, wired as in
 [docs/wiring.md](../docs/wiring.md).
 
 > [!NOTE]
-> Not tried on a board yet. See *Test* for what has been checked without one.
+> 0.1.0 was written to one SuperMini (ESP32-C3 v0.4) on 2026-12-26: it starts, and answers over USB. Nobody has
+> confirmed text on the LCD yet, and 0.2.0 hasn't been on a board. See *Test* for what has been checked without one.
 
 | Folder | |
 |---|---|
@@ -24,9 +25,9 @@ display commands.
 * **The LCD may be in any state.** It keeps its power when the ESP32 restarts, and may be half-way through a
   byte. The set-up works from there, too. It is done again every 10 seconds, without a flicker, so that a
   disturbance doesn't stay.
-* **`xdrv_74_lcd.ino`** joins it to Tasmota: the commands, the contrast on GPIO10, the BOOT button and the start-up
-  screen. The contrast is kept in Tasmota's file system. `Reset 1` leaves it
-  there, `Reset 4`, `5` and `6` clear it.
+* **`xdrv_74_lcd.ino`** joins it to Tasmota: the commands, the contrast on GPIO10, the backlight on GPIO4, the BOOT button and the start-up
+  screen. Contrast and backlight are kept in Tasmota's file system. `Reset 1` leaves them
+  there, `Reset 4`, `5` and `6` clear them.
 
 ## Changes to Tasmota
 
@@ -51,7 +52,7 @@ uv run firmware/build.py
 
 This fetches Tasmota at the release pinned in `build.py`, adds the driver, applies the patches and
 settings, builds with pioarduino (the PlatformIO fork that Tasmota uses) and puts the
-images in `firmware/dist/`. The branch `firmware-0.1.0` holds built ones.
+images in `firmware/dist/`. The branch `firmware-0.2.0` holds built ones.
 
 ## Write it to a SuperMini
 
@@ -65,7 +66,14 @@ If the board isn't found, hold **BOOT** while you plug it in.
 
 Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page's
 *Firmware Upgrade*. That keeps the settings. `Status 2` shows the version:
-`16.1.0(lcd-0.1.0)` is this firmware's 0.1.0 on Tasmota 16.1.0.
+`16.1.0(lcd-0.2.0)` is this firmware's 0.2.0 on Tasmota 16.1.0.
+
+## Versions
+
+| | |
+|---|---|
+| 0.2.0 | the backlight on GPIO4. The contrast steps are the size they were meant to be: in 0.1.0 they were four times as big, so that everything below about 85 was blank. A contrast kept by 0.1.0 is converted |
+| 0.1.0 | the first one |
 
 ## Test
 
@@ -90,10 +98,10 @@ uv run firmware/tests/emulator.py --qemu path/to/qemu-system-riscv32
 The emulator is `qemu-riscv32-softmmu` from
 [Espressif's releases](https://github.com/espressif/qemu/releases); 9.2.2 was used. The test reads what the image
 writes to the chip's GPIO and PWM registers, and puts that on the simulated LCD. It checks the search for a contrast, the
-BOOT button, each command, a restart with the LCD left on, and a power cut.
+backlight, the BOOT button, each command, a restart with the LCD left on, and a power cut.
 
 What neither covers:
 
 * a real LCD: its contrast, whether it takes 3.3 V signals, and how good the wires are
-* the voltage at V0. Only the pulses that make it are checked
+* the voltage at V0 and the current through the backlight. Only the pulses that make them are checked
 * Wi-Fi, MQTT, the web page and USB, which the emulator doesn't have. Commands went in through a debugger

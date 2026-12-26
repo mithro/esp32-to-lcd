@@ -2,11 +2,12 @@
 
 ![Wiring of the LCD to an ESP32-C3 SuperMini](images/wiring.svg)
 
-Not tried on a board yet. The colours are only the ones in the drawing. Any wires do.
+Nobody has confirmed text on a real LCD yet. The colours are only the ones in the drawing. Any wires do.
 
 | Wire | LCD | SuperMini |
 |---|---|---|
-| black | VSS, RW, K | G |
+| black | VSS, RW | G |
+| black | K | 4. On G instead, the backlight is always on |
 | red | VDD, A | 5V |
 | brown | V0 | 10, through 1k, with 10 µF from V0 (plus) to G |
 | orange | RS | 0 |
@@ -23,7 +24,7 @@ judge it. Later on, the BOOT button starts that again.
 
 | What you see | What to look at |
 |---|---|
-| No backlight | A and K, and 5V. The text may still be there, very dim |
+| No backlight | A and K, and 5V. The text may still be there, very dim. With K on pin 4: `LcdBacklight 1`, `LcdBrightness 100`, and firmware 0.2.0 or later |
 | Backlight, and nothing else at any contrast | brown: V0, the 1k and pin 10, and that the capacitor is the right way round |
 | Line 1 is full of blocks at some contrasts, line 2 stays empty | the LCD has power and contrast, but has not been set up: E, RS, RW and D4 to D7. If they are all right, see *3.3 V signals* |
 | Wrong characters | one of D4 to D7 is loose or swapped. A `C` that comes out as something else says which bits |
@@ -78,12 +79,31 @@ V0 sets the contrast: the lower it is, the darker the dots. Most of these LCDs w
 If you do have a 10k potentiometer, it works too: its ends on 5V and G, its middle on V0, and pin 10 left
 empty.
 
+## Backlight on pin 4
+
+The backlight is an LED between A and K. A is on 5V, so K is what gets switched: with GPIO4 low the current has
+somewhere to go, with GPIO4 high it hasn't. These are figures from data sheets, not measured:
+
+| | |
+|---|---|
+| **On** | about 17 mA through 100 ohm, for a white or blue LED at 3 V: (5 - 3 - 0.3) / 100. The ESP32-C3's pin takes [28 mA](https://documentation.espressif.com/esp32-c3_datasheet_en.pdf), typically, at its strongest setting. GPIO4 starts out at the 10 mA one, and the firmware changes that |
+| **Off** | GPIO4 is at 3.3 V, which leaves 1.7 V for the LED. A white or blue one needs about 2.5 V before it shows anything |
+| **While the board starts** | nothing drives GPIO4. The LED's own drop keeps it at about 2.6 V, and up to 3.6 V is allowed |
+
+* **The resistor is what limits the current.** Check that the LCD's board has one, of 100 ohm or more.
+* **A yellow-green backlight** with a drop of about 4 V is fine too, and takes less. One with a drop of 2 V, as a single
+  red or green LED has, isn't: it takes 27 mA and may glow when it is off. Leave K on G for those.
+* It is dimmed by switching it 1000 times a second. The steps of `LcdBrightness` are squared, so that they look even: 50
+  is on for a quarter of the time.
+
+With K on G everything else works the same, and pin 4 does nothing.
+
 ## Why these pins
 
 * **GPIO2, GPIO8 and GPIO9** decide how the chip starts, and an LCD on them could keep it from starting. GPIO9 is
   the BOOT button, which the firmware reads once it is running.
 * **GPIO18 and GPIO19** are USB, and **GPIO20 and GPIO21** the serial port.
-* That leaves GPIO0, 1, 3, 4, 5, 6, 7 and 10. The LCD needs seven of them, and GPIO4 stays free.
+* That leaves GPIO0, 1, 3, 4, 5, 6, 7 and 10. The LCD needs all eight, with its backlight.
 
 They are set in [firmware/driver/xdrv_74_lcd.ino](../firmware/driver/xdrv_74_lcd.ino). On Tasmota's *Configure
 Module* page they read *None*, so that nothing else is put on them.
