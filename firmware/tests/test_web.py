@@ -132,10 +132,11 @@ def test_text_and_the_switch():
 
 @needs_node
 def test_a_board_that_never_answers():
-    """A request may stay open for minutes when the power went. It is given up, and nothing is lost."""
-    assert node("""await pass(10); dead = 1; await pass(2100); move("c", 80); await pass(12000);
-        out(at("now").textContent); dead = 0; await pass(2100); out([board.Contrast, at("now").textContent]);""") == [
-        "No answer from the board. Trying again.", [80, "The LCD now: WiFi connected"]]
+    """A request may stay open for minutes when the power went. It is given up, but not before
+    the web server can be done with a connection that says nothing, and nothing is lost."""
+    assert node("""await pass(10); dead = 1; await pass(2100); move("c", 80); await pass(9000);
+        out(at("now").textContent); await pass(3000); out(at("now").textContent); dead = 0; await pass(2100); out([board.Contrast, at("now").textContent]);""") == [
+        "The LCD now: WiFi connected", "No answer from the board. Trying again.", [80, "The LCD now: WiFi connected"]]
 
 
 @needs_node
