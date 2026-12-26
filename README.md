@@ -1,7 +1,7 @@
 # Firmware images, 0.4.1
 
 Built on 26 Dec 2026, for an ESP32-C3 SuperMini with 4 MB of flash. Checked in Espressif's
-emulator. Not tried on a board yet.
+emulator, and tried on one SuperMini with a 1602A on 27 Dec 2026.
 
 | File | Written at | |
 |---|---|---|
