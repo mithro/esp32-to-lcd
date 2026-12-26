@@ -22,13 +22,15 @@
 #define UI_DARKEST        100       // where trying starts. From there to the palest and back, step by step, as
 #define UI_PALEST         40        // the glass needs a moment to follow, more so after a jump
 #define UI_STEP           5
+#define UI_GIVE_UP_MS     60000     // connecting for this long: something is wrong
 #define UI_NOT_CHOSEN     255
 
 enum { UI_START, UI_EXPLAIN, UI_TRY, UI_SAVED, UI_NORMAL };          // what the contrast is up to
-enum { NET_NONE, NET_SETUP, NET_CONNECTING, NET_CONNECTED };        // what the Wi-Fi is up to
+enum { NET_OFF, NET_NONE, NET_SETUP, NET_CONNECTING, NET_CONNECTED };  // what the Wi-Fi is up to
 
 typedef struct {                    // what it is told
   uint32_t now;                     // in ms
+  uint32_t uptime;                  // in s
   int net;
   const char *ssid;                 // the network it wants or has. With NET_SETUP, its own
   const char *ip;                   // its address there
@@ -48,20 +50,26 @@ typedef struct {
   lcd_page_t text;
   uint32_t screens;                 // counts up from here when screens take turns
   int net;
+  uint32_t net_since;               // when that began
 } ui_t;
 
-// A contrast kept by 0.1.0, whose steps were four times this size: its 95 is 80 here
-static uint32_t ui_from_010(uint32_t contrast) { return (contrast > 75) ? 4 * contrast - 300 : 0; }
+// A contrast kept by 0.1.0, whose steps were four times this size: its 95 is 80 here. Below 85, there
+// was nothing to be read
+static uint32_t ui_from_010(uint32_t contrast) {
+  return (contrast >= 85 && contrast <= 100) ? 4 * contrast - 300 : UI_NOT_CHOSEN;
+}
 
 static void ui_phase(ui_t *u, int phase, uint32_t now) {
   u->phase = phase;
   u->since = u->screens = now;
   if (UI_TRY == phase) {
-    u->level = u->before = UI_DARKEST;
+    u->before = u->level;
+    u->level = UI_DARKEST;
     u->level_since = now;
     u->up = false;
   } else if (UI_SAVED != phase) {
     u->level = (UI_NOT_CHOSEN == u->chosen) ? UI_CONTRAST : u->chosen;
+    if (UI_EXPLAIN == phase && u->level < UI_PALEST) { u->level = UI_CONTRAST; }  // this has to be read
   }
 }
 
@@ -69,6 +77,7 @@ static void ui_init(ui_t *u, uint8_t chosen, uint32_t now) {
   memset(u, 0, sizeof(*u));
   memset(u->text, ' ', sizeof(u->text));
   u->chosen = chosen;
+  u->net_since = now;
   ui_phase(u, UI_START, now);
 }
 
@@ -79,6 +88,9 @@ static void ui_choose(ui_t *u, uint8_t level, uint32_t now) {
 }
 
 static bool ui_searching(const ui_t *u) { return UI_EXPLAIN == u->phase || UI_TRY == u->phase; }
+
+// While the button is in use, the text is to be seen, also with "Power" or the backlight off
+static bool ui_in_use(const ui_t *u) { return ui_searching(u) || UI_SAVED == u->phase; }
 
 static void ui_press(ui_t *u, uint32_t now) {
   if (!ui_searching(u)) {
@@ -121,15 +133,14 @@ static void ui_lines(lcd_page_t page, const char *one, const char *two) {
   lcd_print(page, 1, 0, two);
 }
 
-static void ui_uptime(char *line, uint32_t now) {  // "On for   0:01:23"
-  uint32_t s = now / 1000;
+static void ui_uptime(char *line, uint32_t s) {  // "On for   0:01:23"
   snprintf(line, LCD_COLS + 1, "On for%4u:%02u:%02u", (unsigned)(s / 3600 % 1000), (unsigned)(s / 60 % 60), (unsigned)(s % 60));
 }
 
-static void ui_network(lcd_page_t page, const ui_in_t *in, uint32_t turn) {
+static void ui_network(lcd_page_t page, const ui_in_t *in, uint32_t turn, bool give_up) {
   char line[LCD_COLS + 1];
   switch (in->net) {
-    case NET_SETUP:                 // its own network for setting it up, open for some minutes
+    case NET_SETUP:                 // its own network for setting it up is open
       switch (turn % 3) {
         case 0: ui_lines(page, "WiFi not set up.", "To do it, join"); break;
         case 1: lcd_print(page, 0, 0, in->ssid); break;     // up to 32 characters: it has both lines
@@ -137,10 +148,16 @@ static void ui_network(lcd_page_t page, const ui_in_t *in, uint32_t turn) {
       }
       break;
     case NET_CONNECTING:
-      if (turn % 2) {
+      ui_uptime(line, in->uptime);
+      if (give_up) {
+        switch (turn % 3) {
+          case 0: ui_lines(page, "Can't join WiFi:", in->ssid); break;
+          case 1: ui_lines(page, "Is it in range?", "Password right?"); break;
+          case 2: ui_lines(page, "Still trying", line); break;
+        }
+      } else if (turn % 2) {
         ui_lines(page, "Trying to join", in->ssid);
       } else {
-        ui_uptime(line, in->now);
         ui_lines(page, "WiFi connecting", line);
       }
       break;
@@ -152,12 +169,8 @@ static void ui_network(lcd_page_t page, const ui_in_t *in, uint32_t turn) {
       }
       break;
     default:
-      if (turn % 2) {
-        ui_lines(page, "To set up WiFi,", "restart me");
-      } else {
-        ui_uptime(line, in->now);
-        ui_lines(page, "WiFi not set up", line);
-      }
+      ui_uptime(line, in->uptime);
+      ui_lines(page, NET_OFF == in->net ? "WiFi is off" : "WiFi not set up", line);
   }
 }
 
@@ -167,6 +180,7 @@ static void ui_page(ui_t *u, const ui_in_t *in, lcd_page_t page) {
   memset(page, ' ', sizeof(lcd_page_t));
   if (in->net != u->net) {          // start with its first screen
     u->net = in->net;
+    u->net_since = in->now;
     if (UI_NORMAL == u->phase) { u->screens = in->now; }
   }
   uint32_t turn = (in->now - u->screens) / UI_PAGE_MS;
@@ -201,7 +215,7 @@ static void ui_page(ui_t *u, const ui_in_t *in, lcd_page_t page) {
     }
     turn /= 2;
   }
-  ui_network(page, in, turn);
+  ui_network(page, in, turn, in->now - u->net_since >= UI_GIVE_UP_MS);
 }
 
 // The same in a few words, for "Lcd"
@@ -214,6 +228,7 @@ static const char *ui_state(const ui_t *u, int net) {
   }
   if (u->user) { return "showing text"; }
   switch (net) {
+    case NET_OFF: return "WiFi off";
     case NET_SETUP: return "WiFi not set up, set-up network open";
     case NET_CONNECTING: return "WiFi connecting";
     case NET_CONNECTED: return "WiFi connected";

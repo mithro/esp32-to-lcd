@@ -148,10 +148,8 @@ def test_brightness(library):
 
 def test_a_contrast_kept_by_0_1_0_looks_the_same(library):
     """Its PWM took duties of 0 to 255, but got (100 - contrast) * 1023 / 200 of them."""
-    for old in range(101):
+    for old in range(85, 101):
         new = library.host_from_010(old)
-        volts_then = min((100 - old) * 1023 // 200, 255) / 256
-        volts_now = library.host_duty(new) / 1024
-        assert 0 <= new <= 100
-        if old >= 75:                 # below, it was more than 0.2.0 can do, and nothing could be read
-            assert abs(volts_then - volts_now) < 0.02, old
+        assert 40 <= new <= 100
+        assert abs((100 - old) * 1023 // 200 / 256 - library.host_duty(new) / 1024) < 0.02, old
+    assert {library.host_from_010(old) for old in [*range(85), 101, 255]} == {255}   # not readable: it asks again

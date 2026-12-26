@@ -62,6 +62,7 @@ class Board:
              # timer interrupt, and the chip then sleeps for ever, whatever firmware is on it.
              "-icount", "shift=3,align=off,sleep=on",
              "-trace", "memory_region_ops_*"], stdout=subprocess.DEVNULL, stderr=writing)
+        self.said = []                                         # by the emulator itself, such as why it doesn't start
         os.close(writing)
         threading.Thread(target=self.watch, args=(reading,), daemon=True).start()
         self.gdb = subprocess.Popen(["gdb-multiarch", "-q", "-nx", str(ELF)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -70,6 +71,8 @@ class Board:
         time.sleep(0.5)
         for line in ("set confirm off", "set pagination off", "set width 0", "set architecture riscv:rv32", f"target remote 127.0.0.1:{port}"):
             self.ask(line)
+        if self.qemu.poll() is not None:
+            raise SystemExit("The emulator doesn't run:\n" + "".join(self.said))
         self.without_wifi()
 
     def without_wifi(self) -> None:
@@ -87,6 +90,7 @@ class Board:
         for line in os.fdopen(fd, errors="replace"):
             m = ACCESS.match(line)
             if not m:
+                self.said.append(line)
                 continue
             write, address, value = m[1] == "write", int(m[2], 16), int(m[3], 16)
             if not write:
@@ -186,11 +190,14 @@ class Board:
                 return
         raise SystemExit("The emulator doesn't stop")
 
-    def until(self, *want: str, tries: int = 30) -> bool:
-        """Let it run until both lines are there. The emulator takes 2 s for each second of the chip's, so
+    def until_first(self, line: str) -> bool:
+        return self.until(line, None)
+
+    def until(self, *want: str | None, tries: int = 30) -> bool:
+        """Let it run until both lines are there, or the first for a second that is None. The emulator takes 2 s for each second of the chip's, so
         this makes the screens a second older each time."""
         for _ in range(tries):
-            if lines(self) == list(want):
+            if all(w in (None, is_there) for w, is_there in zip(want, lines(self))):
                 return True
             self.at_tick()
             for since in ("since", "level_since", "screens"):
@@ -281,10 +288,20 @@ def main() -> None:
         check("Lcd", (kept["State"], kept["Contrast"], kept["Chosen"], kept["Sweep"], b.high(V0)), ("contrast saved", 90, 1, 0, of_v0(90)))
         b.press(down=False)
         check("how to change it", b.until("To change it,", "press BOOT again"), True)
-        check("then the WiFi", (b.until("To set up WiFi,", "restart me"), b.command("Lcd")["Lcd"]["State"]), (True, "WiFi not set up"))
+        check("then the WiFi", (b.until_first("WiFi is off"), b.command("Lcd")["Lcd"]["State"]), (True, "WiFi off"))
+
+        print("Its network for setting up the WiFi is open")   # as far as this can be had without a WiFi
+        b.at_tick()
+        b.ask("set var Web.state = HTTP_MANAGER")
+        b.ask("set var Wifi.config_counter = 5")
+        check("it says how", b.until("WiFi not set up.", "To do it, join"), True)
+        check("Tasmota's 3 minutes start over", "= 180" in b.ask("print (int)Wifi.config_counter"), True)
+        b.at_tick()
+        b.ask("set var Web.state = HTTP_ADMIN")
+        b.ask("set var Wifi.config_counter = 0")
 
         print("Commands")
-        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.3.0)")
+        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.3.1)")
         check("template", b.command("Template")["NAME"], "ESP32 to LCD")
         b.command("DisplayText Hello from MQTT, on two lines")
         check("long text", lines(b), ["Hello from MQTT,", " on two lines"])
@@ -328,7 +345,7 @@ def main() -> None:
         b.command("Restart 1", 0.1)
         b.until_restart()
         b.press(down=False)
-        check("start-up screen", b.until("ESP32 LCD  0.3.0", "Starting"), True)
+        check("start-up screen", b.until("ESP32 LCD  0.3.1", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
         check("the LCD's own complaints", b.lcd.faults, [])
         b.close()
@@ -336,7 +353,7 @@ def main() -> None:
         print("After a power cut")
         b = Board(args.qemu, flash, args.port + 1)
         b.press(down=False)
-        check("start-up screen", b.until("ESP32 LCD  0.3.0", "Starting"), True)
+        check("start-up screen", b.until("ESP32 LCD  0.3.1", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
         b.press(down=True)
         check("BOOT starts trying again", (lines(b), b.high(V0)), (["Next: I try each", "contrast level"], 14.0))
@@ -344,7 +361,7 @@ def main() -> None:
         check("from the darkest", (b.until("Trying contrast", "level 100%"), b.high(V0)), (True, 0.0))
         b.ask("set var Lcd.ui.up = 1")                         # the rest of the way takes two minutes
         b.ask("set var Lcd.ui.level = 100")
-        check("and that ends by itself", (b.until("To set up WiFi,", "restart me"), b.high(V0)), (True, 14.0))
+        check("and that ends by itself", (b.until_first("WiFi is off"), b.high(V0)), (True, 14.0))
         check("the LCD's own complaints", b.lcd.faults, [])
 
         print("Reset 4 forgets the contrast")

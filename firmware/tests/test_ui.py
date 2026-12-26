@@ -6,7 +6,7 @@ import ctypes
 
 import pytest
 
-NONE, SETUP, CONNECTING, CONNECTED = range(4)
+OFF, NONE, SETUP, CONNECTING, CONNECTED = range(5)
 TICK = 50
 
 
@@ -151,7 +151,8 @@ def test_no_contrast_yet_is_said_between_the_others(screen):
 
 
 @pytest.mark.parametrize("net, ssid, ip, state, want", [
-    (NONE, "", "", "WiFi not set up", [("WiFi not set up", "On for   0:00:0"), ("To set up WiFi,", "restart me")]),
+    (OFF, "Example", "", "WiFi off", [("WiFi is off", "On for   0:00:0")]),
+    (NONE, "", "", "WiFi not set up", [("WiFi not set up", "On for   0:00:0")]),
     (SETUP, "tasmota-0A1B2C-6956", "192.0.2.1", "WiFi not set up, set-up network open",
      [("WiFi not set up.", "To do it, join"), ("tasmota-0A1B2C-6", "956"), ("and then open", "192.0.2.1")]),
     (CONNECTING, "Example", "", "WiFi connecting", [("WiFi connecting", "On for   0:00:0"), ("Trying to join", "Example")]),
@@ -210,11 +211,68 @@ def test_the_time_since_power_on(screen):
     assert s.lines == ("WiFi not set up", "On for 123:45:06")
 
 
-def test_it_goes_on_when_the_clock_starts_over(screen):
+@pytest.mark.parametrize("before", [1000, 5000, 9000, 12000, 30000])
+def test_it_goes_on_when_the_clock_starts_over(screen, before):
     """millis() does after 49 days. ctypes cuts the time to 32 bits, like the chip."""
-    s = screen(start=(1 << 32) - 5000)
-    s.until("Contrast not set", "BOOT: try levels")
-    assert s.level == 60
+    runs = []
+    for start in (1000, (1 << 32) - before):
+        s = screen(start=start)
+        s.run(160)
+        runs.append([(t - start, level, *lines) for t, level, *lines in s.seen if "On for" not in lines[1]])
+    assert runs[0] == runs[1] and len(runs[0]) > 50
+
+
+def test_how_long_each_screen_stays(screen):
+    s = screen()
+    s.until("Trying contrast", "level 90%")
+    times = [t - 1000 for t, *_ in s.seen]
+    assert times == [0, 2500, 6500, 10500, 12500, 15500, 17500, 20500]
+
+
+def test_a_press_as_trying_begins_keeps_what_was_there(screen):
+    for chosen, kept in ((-1, 60), (72, 72)):
+        s = screen(chosen=chosen)
+        s.run(3)
+        if chosen > 0:
+            s.press()
+        s.until("Trying contrast", "level 100%")
+        s.run(0.2)
+        s.press()
+        assert s.saved == [kept]
+
+
+def test_trying_again_after_a_press_on_the_way_back(screen):
+    s = screen()
+    s.until("Trying contrast", "level 40%")
+    s.until("Trying contrast", "level 55%")
+    s.run(1)
+    s.press()
+    s.run(9)
+    s.press()
+    s.until("Trying contrast", "level 100%")
+    s.until("Trying contrast", "level 95%", limit=6)
+    s.until("Trying contrast", "level 90%", limit=6)
+
+
+def test_it_explains_where_it_can_be_read(screen):
+    """Somebody has set a contrast at which there is nothing to be seen."""
+    s = screen(chosen=0)
+    s.run(3)
+    assert s.level == 0
+    s.press()
+    assert (s.lines, s.level) == (EXPLAIN[0], 60)
+
+
+def test_a_network_that_does_not_answer(screen):
+    s = screen(chosen=60, net=CONNECTING, ssid="Example")
+    s.run(59)
+    assert ("Can't join WiFi:", "Example") not in s.take()
+    s.run(14)
+    seen = s.take()
+    assert ("Can't join WiFi:", "Example") in seen and ("Is it in range?", "Password right?") in seen
+    s.net(CONNECTED, "Example", "192.0.2.7")
+    s.run(0)
+    assert s.state == "WiFi connected"
 
 
 def test_every_screen_fits_and_is_never_blank(screen):
@@ -222,3 +280,16 @@ def test_every_screen_fits_and_is_never_blank(screen):
     s.run(200)
     assert all(one and two for _, _, one, two in s.seen)
     assert s.b.lcd.faults == []
+
+
+def test_the_lcd_is_lit_until_it_has_said_what_it_kept(screen):
+    """Also with its power or backlight off."""
+    s = screen(chosen=72)
+    s.run(3)
+    assert not s.ui.host_ui_in_use()
+    s.press()
+    assert s.ui.host_ui_in_use()
+    s.press()
+    assert s.lines[0] == "Contrast saved" and s.ui.host_ui_in_use()
+    s.run(8.1)
+    assert not s.ui.host_ui_in_use()
