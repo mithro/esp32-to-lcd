@@ -31,9 +31,6 @@
 #undef  APP_TIMEZONE
 #define APP_TIMEZONE        0           // UTC until it is set; 99 would be Tasmota's Amsterdam rules
 
-#undef  WIFI_SCAN_AT_RESTART
-#define WIFI_SCAN_AT_RESTART true       // SetOption56: look for the strongest access point at each start
-
 // The LCD goes on showing its text when the network is away: no restart after 100 tries to join it
 #undef  WIFI_MAX_RETRY_RESTART
 #define WIFI_MAX_RETRY_RESTART 0

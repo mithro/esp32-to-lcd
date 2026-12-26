@@ -44,8 +44,7 @@ display commands.
 All three come from [esp32-to-uart](https://github.com/mithro/esp32-to-uart/blob/main/firmware/README.md),
 where they are explained and tested.
 
-It looks for the strongest access point at each start: `SetOption56 1`, which is set on a new board. One that was updated keeps
-what it had, so send it there. `/cm` takes commands without a `Referer` (`SetOption128 1`), as gdoc2netcfg and similar
+`/cm` takes commands without a `Referer` (`SetOption128 1`), as gdoc2netcfg and similar
 tools send them. Set a `WebPassword`: it is what keeps others out.
 
 ## Build
@@ -79,7 +78,7 @@ Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page'
 |---|---|
 | 0.4.1 | **no button is needed any more**: it starts with the contrast that was kept, or 60, and goes straight to its text. A web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. It says when it can't join the Wi-Fi, and goes on without: Tasmota would restart after about 20 minutes of trying |
 | 0.4.0 | a first form of the web page. Not released |
-| 0.3.0 | the LCD says what it is doing. It asks for the BOOT button to keep a contrast. It shows how to set up the Wi-Fi, and takes the strongest access point at each start (`SetOption56 1`, on a new board) |
+| 0.3.0 | the LCD says what it is doing. It asks for the BOOT button to keep a contrast. It shows how to set up the Wi-Fi, and turns `SetOption56` on. 0.4.1 leaves that off, as Tasmota does |
 | 0.2.0 | the backlight on GPIO4. The contrast steps are the size they were meant to be: in 0.1.0 they were four times as big, so that everything below about 85 was blank. A contrast kept by 0.1.0 is converted |
 | 0.1.0 | the first one |
 
