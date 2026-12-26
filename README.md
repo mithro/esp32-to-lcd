@@ -20,10 +20,10 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 | Step | State |
 |---|---|
-| 1. Wiring | text can be read on a 1602A (2026-12-26), with the backlight's K still on G |
+| 1. Wiring | the text is clear on a 1602A, at contrast 60 (2026-12-27), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
-| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.3.0 runs on a SuperMini and answers over USB (2026-12-26) |
-| 4. Still to try on a board | 0.4.1, its screens and its web page; the backlight on pin 4; Wi-Fi and MQTT |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.4.1 runs on a SuperMini, on Wi-Fi and MQTT, and the web page's two sliders answer (2026-12-27) |
+| 4. Still to try on a board | the backlight on pin 4; text over MQTT; going on for long with the Wi-Fi away |
 
 ## Wiring
 
@@ -67,6 +67,11 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
    In between it names the network to join for setting up the Wi-Fi, and the address to open there.
 4. If the text is hard to read, set the contrast with `LcdContrast` over USB, or on the web page once it is on the Wi-Fi. It starts out at 60, of 100.
+   This opens the board's console over USB, and Ctrl+] leaves it:
+
+   ```
+   uvx --from pyserial pyserial-miniterm --echo --eol LF --dtr 0 --rts 0 /dev/ttyACM0 115200
+   ```
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
    commands with placeholders. Once it is connected, it says `Open in browser:` and its address.
 
