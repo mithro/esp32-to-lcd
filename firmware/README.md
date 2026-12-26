@@ -66,7 +66,8 @@ This replaces everything on the board:
 uvx esptool --chip esp32c3 --port /dev/ttyACM0 write-flash --erase-all 0 firmware/dist/tasmota32c3-lcd.factory.bin
 ```
 
-If the board isn't found, hold **BOOT** while you plug it in.
+If the board isn't found, hold **BOOT** while you plug it in. That is only for a board that has something else on it, and never
+needed once this firmware runs.
 
 Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page's
 *Firmware Upgrade*. That keeps the settings. `Status 2` shows the version:
@@ -76,7 +77,7 @@ Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page'
 
 | | |
 |---|---|
-| 0.4.1 | **no button is needed any more**: it starts with the contrast that was kept, or 60, and goes straight to its text. A web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. It no longer restarts every 3 minutes while no Wi-Fi is set, as Tasmota does, and says when it can't join the Wi-Fi |
+| 0.4.1 | **no button is needed any more**: it starts with the contrast that was kept, or 60, and goes straight to its text. A web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. It says when it can't join the Wi-Fi, and goes on without: Tasmota would restart after about 20 minutes of trying |
 | 0.4.0 | a first form of the web page. Not released |
 | 0.3.0 | the LCD says what it is doing. It asks for the BOOT button to keep a contrast. It shows how to set up the Wi-Fi, and takes the strongest access point at each start (`SetOption56 1`, on a new board) |
 | 0.2.0 | the backlight on GPIO4. The contrast steps are the size they were meant to be: in 0.1.0 they were four times as big, so that everything below about 85 was blank. A contrast kept by 0.1.0 is converted |

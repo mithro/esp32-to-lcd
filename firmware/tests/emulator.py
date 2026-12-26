@@ -276,12 +276,9 @@ def main() -> None:
         print("Its network for setting up the WiFi is open")   # as far as this can be had without a WiFi
         b.at_tick()
         b.ask("set var Web.state = HTTP_MANAGER")
-        b.ask("set var Wifi.config_counter = 5")
         check("it says how", b.until("To set it up,", "join its WiFi:"), True)
-        check("Tasmota's 3 minutes start over", "= 180" in b.ask("print (int)Wifi.config_counter"), True)
         b.at_tick()
         b.ask("set var Web.state = HTTP_ADMIN")
-        b.ask("set var Wifi.config_counter = 0")
 
         print("Commands")
         check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.4.1)")

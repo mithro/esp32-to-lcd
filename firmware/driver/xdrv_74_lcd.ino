@@ -214,12 +214,7 @@ void LcdBegin(void) {
 
 int LcdNetwork(void) {
   bool known = strlen(SettingsText(SET_STASSID1)) || strlen(SettingsText(SET_STASSID2));
-  if (WifiIsInManagerMode()) {
-    // After 3 minutes Tasmota restarts, and does so for ever. That would cut off whatever the LCD shows, so
-    // the time starts over here for as long as there is no network to go to
-    if (!known) { WifiConfigCounter(); }
-    return NET_SETUP;
-  }
+  if (WifiIsInManagerMode()) { return NET_SETUP; }
   if (!Settings->flag4.network_wifi) { return NET_OFF; }
   if (!known) { return NET_NONE; }
   return WifiHasIPv4() ? NET_CONNECTED : NET_CONNECTING;

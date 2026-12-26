@@ -47,7 +47,7 @@ function lcdAsk(){
   lcdBusy=1;
   clearTimeout(lcdTimer);
   var sent=lcdNew,wait=2000,stop=new AbortController();
-  var late=setTimeout(function(){stop.abort();},5000);
+  var late=setTimeout(function(){stop.abort();},12000);
   lcdNew={};
   fetch('lcd?'+new URLSearchParams(sent),{signal:stop.signal}).then(function(r){
     if(!r.ok){throw r.status;}

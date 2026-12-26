@@ -183,13 +183,18 @@ def test_a_change_of_the_wifi_shows_at_once(screen):
     assert s.lines == ("Open in browser:", "192.0.2.7")
 
 
-def test_a_network_that_does_not_answer(screen):
-    s = screen(net=CONNECTING, ssid="Example")
+@pytest.mark.parametrize("connected_before", [0, 3600])
+def test_a_network_that_does_not_answer(screen, connected_before):
+    s = screen(net=CONNECTED if connected_before else CONNECTING, ssid="Example", ip="192.0.2.7")
+    s.run(connected_before)
+    s.net(CONNECTING, "Example")
+    s.run(0)
     s.run(59)
     assert ("Can't join WiFi:", "Example") not in s.take()
     s.run(14)
     seen = s.take()
     assert ("Can't join WiFi:", "Example") in seen and ("Is it in range?", "Password right?") in seen
+    assert any(one == "Still trying" and two.startswith("On for") for one, two in seen)
     s.net(CONNECTED, "Example", "192.0.2.7")
     s.run(0)
     assert s.state == "WiFi connected"

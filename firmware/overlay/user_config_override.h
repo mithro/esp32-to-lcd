@@ -34,6 +34,10 @@
 #undef  WIFI_SCAN_AT_RESTART
 #define WIFI_SCAN_AT_RESTART true       // SetOption56: look for the strongest access point at each start
 
+// The LCD goes on showing its text when the network is away: no restart after 100 tries to join it
+#undef  WIFI_MAX_RETRY_RESTART
+#define WIFI_MAX_RETRY_RESTART 0
+
 #ifndef DISABLE_REFERER_CHK
 #define DISABLE_REFERER_CHK             // SetOption128: commands over HTTP, as gdoc2netcfg sends them, without a Referer.
 #endif                                  // Set a WebPassword: without one, anyone on the network can send them.

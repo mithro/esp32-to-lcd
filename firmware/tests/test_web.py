@@ -41,6 +41,7 @@ function fetch(url, {signal}) {
   const q = Object.fromEntries(new URLSearchParams(url.split("?")[1]));
   asked.push([clock, q]);
   if (dead) { return new Promise((_, no) => { signal.gone = no; }); }
+  if (fail > 1) { return Promise.resolve({ok: false, status: fail, json: () => ({Lcd: {...board, Contrast: 1}})}); }
   if (fail) { return Promise.reject("down"); }
   if ("c" in q) board.Contrast = +q.c;
   if ("b" in q) board.Brightness = +q.b;
@@ -89,6 +90,7 @@ def test_the_page_itself():
     assert len(ids()) == len(set(ids())) and all(i.startswith("lcd-") for i in ids())
     for handler in re.findall(r"on\w+='(\w+)\(", PAGE):
         assert f"function {handler}(" in SCRIPT
+    assert PAGE.count("maxlength='16'") == 2
     for target in re.findall(r"for='([^']+)'", PAGE):
         assert target in ids()
 
@@ -131,7 +133,7 @@ def test_text_and_the_switch():
 @needs_node
 def test_a_board_that_never_answers():
     """A request may stay open for minutes when the power went. It is given up, and nothing is lost."""
-    assert node("""await pass(10); dead = 1; await pass(2100); move("c", 80); await pass(5000);
+    assert node("""await pass(10); dead = 1; await pass(2100); move("c", 80); await pass(12000);
         out(at("now").textContent); dead = 0; await pass(2100); out([board.Contrast, at("now").textContent]);""") == [
         "No answer from the board. Trying again.", [80, "The LCD now: WiFi connected"]]
 
@@ -152,3 +154,10 @@ def test_after_a_failure_the_newer_value_wins():
 def test_it_asks_every_two_seconds_and_no_more():
     assert node("""await pass(10); for (let v = 1; v < 9; v++) { move("b", v); await pass(10); }
         asked.length = 0; await pass(20000); out(asked.length);""") == [10]
+
+
+@needs_node
+def test_an_error_from_the_board_is_no_answer():
+    """Such as 401, when the password is wanted."""
+    assert node("""await pass(10); fail = 401; await pass(2100); out([at("c").value, at("now").textContent]);""") == [
+        [60, "No answer from the board. Trying again."]]
