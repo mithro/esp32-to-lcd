@@ -152,4 +152,4 @@ def test_a_contrast_kept_by_0_1_0_looks_the_same(library):
         new = library.host_from_010(old)
         assert 40 <= new <= 100
         assert abs((100 - old) * 1023 // 200 / 256 - library.host_duty(new) / 1024) < 0.02, old
-    assert {library.host_from_010(old) for old in [*range(85), 101, 255]} == {255}   # not readable: it asks again
+    assert {library.host_from_010(old) for old in [*range(85), 101, 255]} == {60}   # not readable: the usual one

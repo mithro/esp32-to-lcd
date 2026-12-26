@@ -15,7 +15,8 @@ conventions unless there is a reason not to.
 - It must also work with the backlight's K on ground: that can't be found out, so no error for it.
 - `analogWrite()` in the driver is Arduino's and not Tasmota's. Use `LcdPwm()`.
 - USB must connect at any time, whether or not a computer was there at the start.
-- The LCD says what it is doing and what to press, in words, for somebody who has read nothing. Each new screen goes into
+- **Nothing may need a button**, and nothing waits for an answer. The LCD says what it is doing, in words, for somebody who
+  has read nothing. Each new screen goes into
   `docs/screens.md` and `firmware/tests/test_ui.py`.
 - `hd44780.h`, `lcd_ui.h` and `lcd_web.h` stay free of Tasmota and Arduino, so the tests can run it.
 - `usb-console.patch`, `save-before-restart.patch` and `hide-passwords.patch` are

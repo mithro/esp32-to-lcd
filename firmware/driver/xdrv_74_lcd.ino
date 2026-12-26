@@ -8,7 +8,7 @@
 
   Tasmota's own LCD driver only knows LCDs with an I2C board on them. This one takes its place as
   DisplayModel 1, so that Tasmota's DisplayText and Power commands work as they do there, and
-  adds the contrast, the backlight, a screen of its own until the first text comes, and the BOOT button.
+  adds the contrast, the backlight, and screens of its own until the first text comes. Nothing needs a button.
 */
 
 #ifdef USE_LCD_PARALLEL
@@ -32,11 +32,9 @@
 #ifndef LCD_PIN_LIGHT
 #define LCD_PIN_LIGHT           4          // the backlight's K. With K on ground this pin does nothing
 #endif
-#define LCD_PIN_BUTTON          9          // BOOT. Only decides how the chip starts while it starts
 
 #define LCD_PWM_HZ              20000      // the 1k and 10 uF let through less than a 1000th of this
 #define LCD_LIGHT_HZ            1000       // faster than the eye, and few enough edges to stay quiet
-#define LCD_NOT_CHOSEN          UI_NOT_CHOSEN
 #define LCD_REPAIR_MS           10000      // how often the LCD is set up again
 
 #include "hd44780.h"
@@ -46,7 +44,7 @@
 
 struct {
   uint32_t crc32;
-  uint8_t  contrast;                       // 0 to 100, or LCD_NOT_CHOSEN
+  uint8_t  contrast;                       // 0 to 100
   uint8_t  light;                          // the backlight, 0 or 1
   uint8_t  brightness;                     // 1 to 100, while it is on
 } LcdSettings;
@@ -57,8 +55,7 @@ struct {
   bool       dimmable = false;             // the backlight's pin is ours
   bool       loaded = false;               // LcdSettings is filled in
   bool       power = true;
-  bool       pressed = true;               // BOOT, so that one held since the start doesn't count
-  uint8_t    down = 0;                     // for how many ticks it has been down
+  bool       fresh = true;                 // nothing had been kept
   uint8_t    contrast = 0;                 // on the pin now
   uint8_t    unsettled = 0;                // a slider is being moved: ticks to wait before saving
   uint8_t    light = 0;                    // brightness on the pin now
@@ -74,7 +71,7 @@ struct {
 void LcdSettingsLoad(bool erase) {
   Lcd.loaded = true;
   memset(&LcdSettings, 0, sizeof(LcdSettings));
-  LcdSettings.contrast = LCD_NOT_CHOSEN;
+  LcdSettings.contrast = UI_CONTRAST;
   LcdSettings.light = 1;
   LcdSettings.brightness = 100;
 
@@ -88,10 +85,11 @@ void LcdSettingsLoad(bool erase) {
   JsonParser parser((char*)json.c_str());
   JsonParserObject root = parser.getRootObject();
   if (!root) { return; }
+  Lcd.fresh = false;
   LcdSettings.crc32 = root.getUInt(PSTR("Crc"), 0);
-  uint32_t contrast = root.getUInt(PSTR("Contrast"), LCD_NOT_CHOSEN);
+  uint32_t contrast = root.getUInt(PSTR("Contrast"), 255);   // 0.3.0 kept 255 for none
   if (contrast <= 100 && !root[PSTR("Light")]) { contrast = ui_from_010(contrast); }  // it had no "Light"
-  LcdSettings.contrast = (contrast <= 100) ? contrast : LCD_NOT_CHOSEN;
+  LcdSettings.contrast = (contrast <= 100) ? contrast : UI_CONTRAST;
   LcdSettings.light = root.getUInt(PSTR("Light"), 1) ? 1 : 0;
   uint32_t brightness = root.getUInt(PSTR("Brightness"), 100);
   LcdSettings.brightness = (brightness >= 1 && brightness <= 100) ? brightness : 100;
@@ -149,8 +147,8 @@ void LcdContrast(uint32_t contrast) {
 
 void LcdLight(void) {
   if (!Lcd.dimmable) { return; }
-  // With "Power" off there is no text to light. While looking for the contrast, there always is
-  uint32_t light = (ui_in_use(&Lcd.ui) || (Lcd.power && LcdSettings.light)) ? LcdSettings.brightness : 0;
+  // With "Power" off there is no text to light. While LcdSweep runs, there always is
+  uint32_t light = (UI_TRY == Lcd.ui.phase || (Lcd.power && LcdSettings.light)) ? LcdSettings.brightness : 0;
   if (light == Lcd.light) { return; }
   Lcd.light = light;
   LcdPwm(LCD_PIN_LIGHT, lcd_light(light));
@@ -185,7 +183,6 @@ void LcdBegin(void) {
     digitalWrite(pins[i], LOW);
     pinMode(pins[i], OUTPUT);
   }
-  if (!TasmotaGlobal.gpio_pin[LCD_PIN_BUTTON]) { pinMode(LCD_PIN_BUTTON, INPUT_PULLUP); }
   analogAttach(LCD_PIN_V0);
   analogWriteFreqRange(LCD_PWM_HZ, 1023, LCD_PIN_V0);
 
@@ -203,26 +200,17 @@ void LcdBegin(void) {
   lcd_setup(&Lcd.lcd, true);
   Lcd.repair_ms = millis() + LCD_REPAIR_MS;
   Lcd.ready = true;
-  if (LCD_NOT_CHOSEN == LcdSettings.contrast) {
+  if (Lcd.fresh) {
     // On a new board, Tasmota would start with the LCD's "Power" off
     Settings->power |= (power_t)1 << TasmotaGlobal.devices_present;
   }
   LcdLight();
-  AddLog(LOG_LEVEL_INFO, PSTR("LCD: Contrast %d%s"), Lcd.contrast,
-         LCD_NOT_CHOSEN == LcdSettings.contrast ? PSTR(", not chosen yet: press BOOT when the text is clear") : "");
+  AddLog(LOG_LEVEL_INFO, PSTR("LCD: Contrast %d"), Lcd.contrast);
 }
 
 /*********************************************************************************************\
  * What to show. lcd_ui.h decides
 \*********************************************************************************************/
-
-bool LcdPressed(void) {                    // BOOT, once for each press
-  if (TasmotaGlobal.gpio_pin[LCD_PIN_BUTTON]) { return false; }
-  Lcd.down = digitalRead(LCD_PIN_BUTTON) ? 0 : min(Lcd.down +1, 2);
-  if (!Lcd.down) { Lcd.pressed = false; }
-  if (Lcd.down < 2 || Lcd.pressed) { return false; }  // 50 ms apart, so it isn't a bounce
-  return Lcd.pressed = true;
-}
 
 int LcdNetwork(void) {
   bool known = strlen(SettingsText(SET_STASSID1)) || strlen(SettingsText(SET_STASSID2));
@@ -242,7 +230,7 @@ void LcdShow(void) {
   LcdContrast(Lcd.ui.level);
   if (Lcd.ui.save) {
     Lcd.ui.save = false;
-    LcdSettings.contrast = Lcd.ui.chosen;  // Tasmota saves it within a second or so
+    LcdSettings.contrast = Lcd.ui.kept;  // Tasmota saves it within a second or so
     AddLog(LOG_LEVEL_INFO, PSTR("LCD: Contrast %d saved"), LcdSettings.contrast);
   }
 
@@ -257,7 +245,7 @@ void LcdShow(void) {
   }
   in.ip = ip.c_str();
   ui_page(&Lcd.ui, &in, Lcd.next);
-  lcd_show(&Lcd.lcd, Lcd.next, Lcd.power || ui_in_use(&Lcd.ui));
+  lcd_show(&Lcd.lcd, Lcd.next, Lcd.power || UI_TRY == Lcd.ui.phase);
   LcdLight();
   if (TimeReached(Lcd.repair_ms)) {
     Lcd.repair_ms = millis() + LCD_REPAIR_MS;
@@ -267,7 +255,6 @@ void LcdShow(void) {
 
 void LcdTick(void) {                       // every 50 ms
   if (Lcd.unsettled) { Lcd.unsettled--; }
-  if (LcdPressed()) { ui_press(&Lcd.ui, millis()); }
   LcdShow();
 }
 
@@ -323,10 +310,10 @@ String LcdLine(uint32_t row) {             // what is on the LCD, as UTF-8
 }
 
 void LcdStatus(const char *name) {
-  Response_P(PSTR("{\"%s\":{\"State\":\"%s\",\"Line1\":\"%s\",\"Line2\":\"%s\",\"On\":%d,\"Contrast\":%d,\"Chosen\":%d,\"Sweep\":%d,"
+  Response_P(PSTR("{\"%s\":{\"State\":\"%s\",\"Line1\":\"%s\",\"Line2\":\"%s\",\"On\":%d,\"Contrast\":%d,\"Sweep\":%d,"
                   "\"Backlight\":%d,\"Brightness\":%d}}"), name,
              ui_state(&Lcd.ui, LcdNetwork()), EscapeJSONString(LcdLine(0).c_str()).c_str(), EscapeJSONString(LcdLine(1).c_str()).c_str(),
-             Lcd.lcd.on, Lcd.contrast, LCD_NOT_CHOSEN != LcdSettings.contrast, ui_searching(&Lcd.ui), LcdSettings.light, LcdSettings.brightness);
+             Lcd.lcd.on, Lcd.contrast, UI_TRY == Lcd.ui.phase, LcdSettings.light, LcdSettings.brightness);
 }
 
 void CmndLcd(void) {
@@ -346,10 +333,10 @@ void CmndLcdContrast(void) {               // LcdContrast 0 to 100
   ResponseCmndNumber(Lcd.contrast);
 }
 
-void CmndLcdSweep(void) {                  // LcdSweep 1 tries the contrast levels, 0 stops
+void CmndLcdSweep(void) {                  // LcdSweep 1 shows each contrast level once, 0 stops
   if (!Lcd.ready) { return; }
-  if (0 == XdrvMailbox.payload || 1 == XdrvMailbox.payload) { ui_phase(&Lcd.ui, XdrvMailbox.payload ? UI_EXPLAIN : UI_NORMAL, millis()); }
-  ResponseCmndNumber(ui_searching(&Lcd.ui));
+  if (0 == XdrvMailbox.payload || 1 == XdrvMailbox.payload) { ui_phase(&Lcd.ui, XdrvMailbox.payload ? UI_TRY : UI_NORMAL, millis()); }
+  ResponseCmndNumber(UI_TRY == Lcd.ui.phase);
 }
 
 void CmndLcdBacklight(void) {              // LcdBacklight 0 is off, 1 on, 2 the other way round

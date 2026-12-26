@@ -5,7 +5,7 @@ Tasmota for an ESP32-C3 SuperMini with a 1602A character LCD, wired as in
 
 > [!NOTE]
 > 0.3.0 was written to one SuperMini (ESP32-C3 v0.4) on 2026-12-26: it starts, answers over USB, and the text of 0.2.0 could
-> be read on the LCD. 0.3.1 and 0.4.1 haven't been on a board. See *Test* for what has been checked without one.
+> be read on the LCD. 0.4.1 hasn't been on a board. See *Test* for what has been checked without one.
 
 | Folder | |
 |---|---|
@@ -25,12 +25,12 @@ display commands.
 * **The LCD may be in any state.** It keeps its power when the ESP32 restarts, and may be half-way through a
   byte. The set-up works from there, too. It is done again every 10 seconds, without a flicker, so that a
   disturbance doesn't stay.
-* **`lcd_ui.h`** decides what the LCD says about itself, and what BOOT does: [docs/screens.md](../docs/screens.md).
+* **`lcd_ui.h`** decides what the LCD says about itself, and when: [docs/screens.md](../docs/screens.md).
 * **`lcd_web.h`** is the box *LCD* on Tasmota's main page. It asks `/lcd` for the values every 2 seconds, and sends there what
   is moved: `c` contrast, `b` brightness, `l` backlight, `t1` and `t2` text. Flash is written once a slider has been still
   for 2 seconds, not while it moves.
-* **`xdrv_74_lcd.ino`** joins it to Tasmota: the commands, the contrast on GPIO10, the backlight on GPIO4 and the BOOT button. Contrast and backlight are kept in Tasmota's file system. `Reset 1` leaves them
-  there, `Reset 4`, `5` and `6` clear them.
+* **`xdrv_74_lcd.ino`** joins it to Tasmota: the commands, the contrast on GPIO10 and the backlight on GPIO4. Contrast
+  and backlight are kept in Tasmota's file system. `Reset 1` leaves them there, `Reset 4`, `5` and `6` clear them.
 
 ## Changes to Tasmota
 
@@ -76,9 +76,9 @@ Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page'
 
 | | |
 |---|---|
-| 0.4.1 | 0.3.1, and a web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. (0.4.0 was the same page without 0.3.1) |
-| 0.3.1 | it no longer restarts every 3 minutes while no Wi-Fi is set: Tasmota does that, and it cut off the contrast levels and any text. The LCD says when it can't join the Wi-Fi. What BOOT kept can be read with the power or backlight off, too |
-| 0.3.0 | the LCD says what it is doing and what to press. Each contrast level stays for 5 seconds, and there is no jump from the palest to the darkest. It shows how to set up the Wi-Fi, and takes the strongest access point at each start (`SetOption56 1`, on a new board) |
+| 0.4.1 | **no button is needed any more**: it starts with the contrast that was kept, or 60, and goes straight to its text. A web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. It no longer restarts every 3 minutes while no Wi-Fi is set, as Tasmota does, and says when it can't join the Wi-Fi |
+| 0.4.0 | a first form of the web page. Not released |
+| 0.3.0 | the LCD says what it is doing. It asks for the BOOT button to keep a contrast. It shows how to set up the Wi-Fi, and takes the strongest access point at each start (`SetOption56 1`, on a new board) |
 | 0.2.0 | the backlight on GPIO4. The contrast steps are the size they were meant to be: in 0.1.0 they were four times as big, so that everything below about 85 was blank. A contrast kept by 0.1.0 is converted |
 | 0.1.0 | the first one |
 
@@ -107,8 +107,8 @@ uv run firmware/tests/emulator.py --qemu path/to/qemu-system-riscv32
 
 The emulator is `qemu-riscv32-softmmu` from
 [Espressif's releases](https://github.com/espressif/qemu/releases); 9.2.2 was used. The test reads what the image
-writes to the chip's GPIO and PWM registers, and puts that on the simulated LCD. It checks the contrast levels, the
-backlight, the BOOT button, each command, a restart with the LCD left on, and a power cut.
+writes to the chip's GPIO and PWM registers, and puts that on the simulated LCD. It checks the contrast, the
+backlight, each command, a restart with the LCD left on, and a power cut.
 
 What neither covers:
 

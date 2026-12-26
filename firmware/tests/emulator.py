@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
 It needs firmware/dist/ from build.py, gdb-multiarch, and qemu-system-riscv32 from
 https://github.com/espressif/qemu/releases. The emulator writes down each access to the
 chip's registers. Those of the GPIO pins go to the simulated LCD of sim_lcd.py, and
-those of the PWM unit say what V0 gets. Commands and the button go in through gdb.
+those of the PWM unit say what V0 gets. Commands go in through gdb.
 
 The emulator has no Wi-Fi and no USB, so the image is told that Wi-Fi is off. Everything else is
 the image as it goes on a board.
@@ -36,7 +36,7 @@ from sim_lcd import Lcd
 
 DIST = pathlib.Path(__file__).resolve().parent.parent / "dist"
 IMAGE, ELF = DIST / "tasmota32c3-lcd.factory.bin", DIST / "tasmota32c3-lcd.elf"
-RS, E, DATA, V0, LIGHT, BOOT = 0, 1, (3, 5, 6, 7), 10, 4, 9
+RS, E, DATA, V0, LIGHT = 0, 1, (3, 5, 6, 7), 10, 4
 GPIO, LEDC = 0x60004000, 0x60019000
 LIGHT_PAD = 0x60009004 + 4 * LIGHT     # IO_MUX: how strong the pin is, among other things
 CLOCK_HI, CLOCK_LO = 0x60023040, 0x60023044  # the chip's own clock, in 16ths of a microsecond
@@ -229,13 +229,6 @@ class Board:
             self.ask(f"dump binary memory {f.name} TasmotaGlobal.log_buffer TasmotaGlobal.log_buffer+{LOG}")
             return [part.decode(errors="replace") for part in pathlib.Path(f.name).read_bytes().split(b"\0")[0].split(b"\1")]
 
-    def press(self, down: bool) -> None:
-        """The BOOT button. The emulator reads every input as low, so letting go is what has to be made up."""
-        self.ask("delete")
-        self.ask(f"hbreak gpio_get_level if $a0 == {BOOT}")
-        self.ask(f"commands\nsilent\nset $a0 = {0 if down else 1}\nset $pc = $ra\ncontinue\nend")
-        self.run(0.6)
-
     def close(self) -> None:
         self.gdb.kill()
         self.qemu.kill()
@@ -271,30 +264,20 @@ def main() -> None:
 
         print("A new board")
         b = Board(args.qemu, flash, args.port)
-        b.press(down=False)                                    # nobody is pressing BOOT
-        check("it says what comes next", b.until("Next: I try each", "contrast level"), True)
+        check("it starts", b.until("ESP32 LCD  0.4.1", "Starting"), True)
         check("at a contrast that can be read", b.high(V0), of_v0(60))
         check("GPIO10 and GPIO4 have PWM signals of their own", (b.signal[V0], b.signal[LIGHT]), (PWM_SIGNAL, PWM_SIGNAL + 1))
         check("their frequencies in kHz", (b.khz(V0), b.khz(LIGHT)), (20.0, 1.0))
         check("the backlight is on, on a pin at its strongest", (b.light, b.pad >> 10 & 3), (100.0, 3))
-        check("Lcd says so too", b.command("Lcd")["Lcd"]["State"], "about to try contrast levels")
-        check("what to do", b.until("Press BOOT when", "text looks clear"), True)
-        for level in (100, 95, 90):
-            check(f"it tries {level}", (b.until("Trying contrast", f"level {level}%"), b.high(V0)), (True, of_v0(level)))
-        check("it asks", (b.until("Is this clear?", "Then press BOOT"), b.high(V0)), (True, of_v0(90)))
-        b.press(down=True)
-        check("BOOT keeps it", lines(b), ["Contrast saved", "at level 90%"])
-        kept = b.command("Lcd")["Lcd"]
-        check("Lcd", (kept["State"], kept["Contrast"], kept["Chosen"], kept["Sweep"], b.high(V0)), ("contrast saved", 90, 1, 0, of_v0(90)))
-        b.press(down=False)
-        check("how to change it", b.until("To change it,", "press BOOT again"), True)
-        check("then the WiFi", (b.until_first("WiFi is off"), b.command("Lcd")["Lcd"]["State"]), (True, "WiFi off"))
+        check("then it says how it stands, by itself", b.until_first("WiFi is off"), True)
+        now = b.command("Lcd")["Lcd"]
+        check("Lcd", (now["State"], now["Contrast"], now["Sweep"], now["On"], now["Backlight"], b.high(V0)), ("WiFi off", 60, 0, 1, 1, of_v0(60)))
 
         print("Its network for setting up the WiFi is open")   # as far as this can be had without a WiFi
         b.at_tick()
         b.ask("set var Web.state = HTTP_MANAGER")
         b.ask("set var Wifi.config_counter = 5")
-        check("it says how", b.until("WiFi not set up.", "To do it, join"), True)
+        check("it says how", b.until("To set it up,", "join its WiFi:"), True)
         check("Tasmota's 3 minutes start over", "= 180" in b.ask("print (int)Wifi.config_counter"), True)
         b.at_tick()
         b.ask("set var Web.state = HTTP_ADMIN")
@@ -330,7 +313,7 @@ def main() -> None:
         b.command("DisplayText [z]still here")
         b.command("LcdBacklight off")
         b.command("LcdSweep 1", 1.5)
-        check("LcdSweep 1 puts the light on", (lines(b), b.light), (["Next: I try each", "contrast level"], 24.9))
+        check("LcdSweep 1 puts the light on", (lines(b), b.high(V0), b.light), (["Contrast test", "level 100%"], 0.0, 24.9))
         b.command("LcdSweep 0")
         check("LcdSweep 0", (lines(b)[0], b.high(V0), b.light), ("still here", 14.0, 0.0))
 
@@ -343,7 +326,7 @@ def main() -> None:
         saved = b.ask("print LcdSettings.crc32").split("= ")[1]
         b.run(0.4)
         check("contrast and brightness", (lines(b), b.high(V0), b.command("LcdBrightness")), (["Setting contrast", "level 55%"], of_v0(55), {"LcdBrightness": 70}))
-        check("a contrast that stays is kept", (b.until("Contrast saved", "at level 55%"), b.command("Lcd")["Lcd"]["Chosen"]), (True, 1))
+        check("a contrast that stays is kept", (b.until("Contrast saved", "at level 55%"), b.command("Lcd")["Lcd"]["Contrast"]), (True, 55))
         b.run(2.5)
         check("nothing is written while a slider moves", b.ask("print LcdSettings.crc32").split("= ")[1] == saved, True)
         b.at_tick()
@@ -363,7 +346,6 @@ def main() -> None:
         print("The ESP32 restarts, and the LCD keeps its power")
         b.command("Restart 1", 0.1)
         b.until_restart()
-        b.press(down=False)
         check("start-up screen", b.until("ESP32 LCD  0.4.1", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
         check("the LCD's own complaints", b.lcd.faults, [])
@@ -371,23 +353,20 @@ def main() -> None:
 
         print("After a power cut")
         b = Board(args.qemu, flash, args.port + 1)
-        b.press(down=False)
         check("start-up screen", b.until("ESP32 LCD  0.4.1", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
-        b.press(down=True)
-        check("BOOT starts trying again", (lines(b), b.high(V0)), (["Next: I try each", "contrast level"], 14.0))
-        b.press(down=False)
-        check("from the darkest", (b.until("Trying contrast", "level 100%"), b.high(V0)), (True, 0.0))
+        b.command("LcdSweep 1")
+        check("the contrast test", (b.until("Contrast test", "level 90%"), b.high(V0)), (True, of_v0(90)))
+        b.at_tick()
         b.ask("set var Lcd.ui.up = 1")                         # the rest of the way takes two minutes
         b.ask("set var Lcd.ui.level = 100")
-        check("and that ends by itself", (b.until_first("WiFi is off"), b.high(V0)), (True, 14.0))
+        check("it ends by itself", (b.until_first("WiFi is off"), b.high(V0)), (True, 14.0))
         check("the LCD's own complaints", b.lcd.faults, [])
 
         print("Reset 4 forgets the contrast")
         b.command("Reset 4", 0.1)
         b.until_restart()
-        b.press(down=False)
-        check("it asks for one again", (b.until("Next: I try each", "contrast level"), b.high(V0), b.light), (True, of_v0(60), 100.0))
+        check("back at the usual one", (b.until("ESP32 LCD  0.4.1", "Starting"), b.high(V0), b.light), (True, of_v0(60), 100.0))
         b.close()
     if check.failed:
         raise SystemExit(f"{len(check.failed)} wrong: " + ", ".join(check.failed))
