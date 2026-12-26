@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -56,6 +57,8 @@ PATCHES = ["patches/usb-console.patch", "patches/save-before-restart.patch", "pa
 PATCHED = ["tasmota/tasmota.ino", "tasmota/tasmota_support/support_tasmota.ino", "tasmota/tasmota_support/support.ino",
            "tasmota/tasmota_support/support_command.ino", "tasmota/tasmota_xdrv_driver/xdrv_01_9_webserver.ino",
            "tasmota/tasmota_xdrv_driver/xdrv_02_9_mqtt.ino"]
+# What the overlay sets and Tasmota would not miss if it were renamed
+SETTINGS = {"WIFI_MAX_RETRY_RESTART": "tasmota/tasmota_support/support_wifi.ino"}
 
 
 def run(cmd: list[str], cwd: str | None = None) -> None:
@@ -79,6 +82,10 @@ def checkout() -> None:
     changed = git("status", "--porcelain", "--untracked-files=no")
     if changed:
         raise SystemExit("The Tasmota checkout has changes this build did not make:\n" + changed)
+    for name, path in SETTINGS.items():
+        with open(os.path.join(TREE, path), encoding="utf-8") as f:
+            if not re.search(rf"^\s*#\s*ifndef\s+{name}\b", f.read(), re.M):
+                raise SystemExit(f"{path} has no #ifndef {name} any more, so the overlay sets nothing: look what took its place")
     for patch in PATCHES:
         run(["git", "apply", os.path.join(HERE, patch)], cwd=TREE)
 

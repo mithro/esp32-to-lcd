@@ -4,8 +4,10 @@ Tasmota for an ESP32-C3 SuperMini with a 1602A character LCD, wired as in
 [docs/wiring.md](../docs/wiring.md).
 
 > [!NOTE]
-> 0.3.0 was written to one SuperMini (ESP32-C3 v0.4) on 2026-12-26: it starts, answers over USB, and the text of 0.2.0 could
-> be read on the LCD. 0.4.1 hasn't been on a board. See *Test* for what has been checked without one.
+> 0.4.1 was tried on one SuperMini (ESP32-C3 v0.4) with a 1602A on 2026-12-27: the text is clear, it is on
+> Wi-Fi, it shows text sent over MQTT, and it answers what the web page's two sliders send. Not confirmed on a board: the
+> backlight on GPIO4, the web page in a browser, with its text boxes and switch, and going on for long with the Wi-Fi away.
+> See *Test* for what has been checked without a board.
 
 | Folder | |
 |---|---|
@@ -76,9 +78,9 @@ Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page'
 
 | | |
 |---|---|
-| 0.4.1 | **no button is needed any more**: it starts with the contrast that was kept, or 60, and goes straight to its text. A web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. It says when it can't join the Wi-Fi, and goes on without: Tasmota would restart after about 20 minutes of trying |
-| 0.4.0 | a first form of the web page. Not released |
-| 0.3.0 | the LCD says what it is doing. It asks for the BOOT button to keep a contrast. It shows how to set up the Wi-Fi, and turns `SetOption56` on. 0.4.1 leaves that off, as Tasmota does |
+| 0.4.1 | **no button is needed any more**: it starts with the contrast that was kept, or 60, and goes straight to its text. A web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. It says when it can't join the Wi-Fi, and goes on without: Tasmota would restart after about 20 minutes of trying, and its recovery image, which is part of the `.factory.bin`, still does. In the images on `firmware-0.4.1` that one goes on too |
+| 0.4.0 | a first form of the web page. Replaced by 0.4.1 |
+| 0.3.0 | the LCD says what it is doing. It asks for the BOOT button to keep a contrast. It shows how to set up the Wi-Fi, and turns `SetOption56` on. 0.4.1 leaves that off, as Tasmota does, but a board updated from 0.3.0 keeps it on: send `SetOption56 0` |
 | 0.2.0 | the backlight on GPIO4. The contrast steps are the size they were meant to be: in 0.1.0 they were four times as big, so that everything below about 85 was blank. A contrast kept by 0.1.0 is converted |
 | 0.1.0 | the first one |
 
@@ -91,8 +93,8 @@ sudo apt install gcc g++ nodejs
 uv run --no-project --with pytest pytest firmware/tests
 ```
 
-The web page's script runs in Node, on a page and a board that are made up. No browser has
-shown it yet, and the board's side of it, `/lcd`, has only been compiled.
+The web page's script runs in Node, on a page and a board that are made up. The board's side of it, `/lcd`, has no test here:
+that it answers has only been seen on a board.
 
 This wires the driver to [a simulated LCD](tests/sim_lcd.py), written from Hitachi's data sheet for the
 HD44780U. It works out the text from the changes on the pins, and reports each pulse that is too short

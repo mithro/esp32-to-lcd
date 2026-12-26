@@ -2,7 +2,7 @@
 
 ![Wiring of the LCD to an ESP32-C3 SuperMini](images/wiring.svg)
 
-Text can be read on a 1602A wired like this, with K still on G (2026-12-26). The backlight on pin 4 hasn't been tried
+The text is clear on a 1602A wired like this, with K still on G (2026-12-27). The backlight on pin 4 hasn't been tried
 yet. The colours are only the ones in the drawing. Any wires do.
 
 | Wire | LCD | SuperMini |

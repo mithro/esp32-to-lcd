@@ -19,6 +19,9 @@
 #ifndef USE_UFILESYS
 #define USE_UFILESYS                    // where contrast and backlight are kept
 #endif
+// The LCD goes on showing its text when the network is away: no restart after 100 tries to join it
+#undef  WIFI_MAX_RETRY_RESTART
+#define WIFI_MAX_RETRY_RESTART 0
 #endif
 #define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.4.1" without its name
 
@@ -30,10 +33,6 @@
 #define OTA_URL             ""          // a stock tasmota32c3 image would not have the driver
 #undef  APP_TIMEZONE
 #define APP_TIMEZONE        0           // UTC until it is set; 99 would be Tasmota's Amsterdam rules
-
-// The LCD goes on showing its text when the network is away: no restart after 100 tries to join it
-#undef  WIFI_MAX_RETRY_RESTART
-#define WIFI_MAX_RETRY_RESTART 0
 
 #ifndef DISABLE_REFERER_CHK
 #define DISABLE_REFERER_CHK             // SetOption128: commands over HTTP, as gdoc2netcfg sends them, without a Referer.
