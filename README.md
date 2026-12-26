@@ -20,10 +20,10 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 | Step | State |
 |---|---|
-| 1. Wiring | drawn; nobody has confirmed text on a real LCD yet |
+| 1. Wiring | text can be read on a 1602A (2026-12-26), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
-| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, BOOT button, restart, power cut. 0.1.0 starts on a SuperMini and answers over USB (2026-12-26) |
-| 4. Still to try on a board | 0.2.0; the backlight on pin 4; Wi-Fi and MQTT |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, BOOT button, restart, power cut. 0.2.0 runs on a SuperMini and answers over USB (2026-12-26) |
+| 4. Still to try on a board | 0.3.0 and its screens; the backlight on pin 4; Wi-Fi and MQTT |
 
 ## Wiring
 
@@ -46,6 +46,8 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
   3.3 V.
 * **Look for a resistor at the backlight** (A and K) before you connect A to 5V: often R8, marked 101 or 1000 for
   100 ohm. With none on the LCD's board, put 100 ohm in that wire. Without it, too much current goes through pin 4.
+* **Look whether K is joined to VSS on the LCD's own board** before you put K on pin 4. With the wires off, a meter must
+  show no connection between the two. If there is one, leave K on G: pin 4 would be shorted to ground.
 * D0 to D3 stay empty.
 * Unplug USB before you move a wire.
 
@@ -55,30 +57,34 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 1. Wire it, with USB unplugged.
 2. [Build the firmware and write it to the SuperMini](firmware/README.md).
-3. The LCD now goes through its contrasts, from the darkest to blank, one a second, with the number on
-   it:
+3. The LCD now says that it will try each contrast level, and what to do:
 
    ```
-   Contrast      85
-   Press BOOT: keep
+   Trying contrast      Is this clear?
+   level 75%            Then press BOOT
    ```
 
-   **Press the SuperMini's BOOT button when it is easy to read.** That one is kept. This needs no
-   Wi-Fi and no computer.
-4. After that it shows the version, and how long it has been running. The seconds going up mean that
-   all is well:
+   **Press the SuperMini's BOOT button when the text looks clear.** That level is kept, and the LCD says so. Each
+   level stays for 5 seconds, from the darkest to a pale one and back. The percentage is how dark it is, not a time.
+   This needs no Wi-Fi and no computer.
+4. After that it says how it stands with the Wi-Fi, in turns:
 
    ```
-   ESP32 LCD  0.2.0
-   No WiFi  0:00:42
+   WiFi not set up      To set up WiFi,
+   On for   0:00:42     restart me
    ```
+
+   If nobody pressed BOOT, it also says `Contrast not set`, `BOOT: try levels`. BOOT starts that again at any time.
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
-   commands with placeholders. Line 2 then shows the address.
+   commands with placeholders. Or join the network that the LCD names in the first minutes after each start, and open the
+   address it shows. Once it is connected, it shows its address in your network.
+
+[docs/screens.md](docs/screens.md) has every screen, and what it means.
 
 ## Showing text
 
 Send Tasmota's `DisplayText` to the MQTT topic `cmnd/<Topic>/DisplayText`, to `/cm?cmnd=` over HTTP, or
-type it on the web page's *Console* or over USB. The first text takes the place of the start-up screen.
+type it on the web page's *Console* or over USB. The first text takes the place of its own screens.
 
 | | |
 |---|---|
@@ -87,7 +93,7 @@ type it on the web page's *Console* or over USB. The first text takes the place 
 | `DisplayText [z]A long text goes on in line 2` | what doesn't fit on two lines is left out |
 | `DisplayText [z][tS][l2c1][T]` | the time and the date, once |
 | `DisplayClear` | clear |
-| `Power 0`, `Power 1` | text and backlight off and on |
+| `Power 0`, `Power 1` | text and backlight off and on. With K on G, the backlight stays on |
 
 `°` and `µ` can be sent as they are. The LCD has no other accents or signs, and shows `?` for them. Its own
 characters go in by number: `~7E` is an arrow to the right on most of them.
@@ -105,9 +111,9 @@ Rule1 1
 | | |
 |---|---|
 | `LcdContrast` | what it is now |
-| `LcdContrast 85` | set and keep it: 0 is blank, 100 the darkest |
-| `LcdSweep 1` | go through them again, for two minutes at most. The BOOT button does the same |
-| `Lcd` | what is on the LCD, and the contrast |
+| `LcdContrast 85` | set and keep it: 0 is blank, 100 the darkest. 60 until one is chosen |
+| `LcdSweep 1` | try the levels again, for two minutes at most. The BOOT button does the same. `LcdSweep 0` stops |
+| `Lcd` | what it is doing, in words, what is on the LCD, and the settings |
 
 ## Backlight
 
@@ -125,6 +131,7 @@ Both are kept over a restart and a power cut. It starts out on, at 100.
 | | |
 |---|---|
 | [docs/wiring.md](docs/wiring.md) | the wiring, and why |
+| [docs/screens.md](docs/screens.md) | every screen, and what it means |
 | [firmware/](firmware/README.md) | the driver, settings and patches for Tasmota, build, flash and tests |
 | [config/example.txt](config/example.txt) | settings with placeholders |
 | [scripts/draw_wiring.py](scripts/draw_wiring.py) | draws the diagram: `uv run scripts/draw_wiring.py` |

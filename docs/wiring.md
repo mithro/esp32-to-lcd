@@ -2,7 +2,8 @@
 
 ![Wiring of the LCD to an ESP32-C3 SuperMini](images/wiring.svg)
 
-Nobody has confirmed text on a real LCD yet. The colours are only the ones in the drawing. Any wires do.
+Text can be read on a 1602A wired like this, with K still on G (2026-12-26). The backlight on pin 4 hasn't been tried
+yet. The colours are only the ones in the drawing. Any wires do.
 
 | Wire | LCD | SuperMini |
 |---|---|---|
@@ -19,7 +20,7 @@ Nobody has confirmed text on a real LCD yet. The colours are only the ones in th
 
 ## If there is no text
 
-A new board goes through its contrasts by itself, once a second, so wait 20 seconds before you
+A new board tries its contrast levels by itself, 5 seconds each, so wait a minute before you
 judge it. Later on, the BOOT button starts that again.
 
 | What you see | What to look at |
@@ -29,6 +30,7 @@ judge it. Later on, the BOOT button starts that again.
 | Line 1 is full of blocks at some contrasts, line 2 stays empty | the LCD has power and contrast, but has not been set up: E, RS, RW and D4 to D7. If they are all right, see *3.3 V signals* |
 | Wrong characters | one of D4 to D7 is loose or swapped. A `C` that comes out as something else says which bits |
 | Text comes and goes, or is right only for a while | a loose wire, or *3.3 V signals* |
+| The same level looks clear at one time and dark at another | the firmware gives the same signal for a level each time. So look at the brown wire with its 1k and 10 µF, and at the 5 V: V0 counts from there, and 0.1 V less on VDD looks like another level. The angle you look from and the temperature change it, too |
 | Faint even at `LcdContrast 100` | V0 doesn't get low enough: use 470 ohm in place of the 1k |
 
 The firmware sets the LCD up again every 10 seconds, so a wire that is put back shows its effect without
@@ -90,6 +92,8 @@ somewhere to go, with GPIO4 high it hasn't. These are figures from data sheets, 
 | **Off** | GPIO4 is at 3.3 V, which leaves 1.7 V for the LED. A white or blue one needs about 2.5 V before it shows anything |
 | **While the board starts** | nothing drives GPIO4. The LED's own drop keeps it at about 2.6 V, and up to 3.6 V is allowed |
 
+* **K must not be joined to VSS on the LCD's board.** On some it is, and pin 4 would then be shorted to ground when it is
+  high. Check with a meter, with the wires off: there must be no connection.
 * **The resistor is what limits the current.** Check that the LCD's board has one, of 100 ohm or more.
 * **A yellow-green backlight** with a drop of about 4 V is fine too, and takes less. One with a drop of 2 V, as a single
   red or green LED has, isn't: it takes 27 mA and may glow when it is off. Leave K on G for those.
