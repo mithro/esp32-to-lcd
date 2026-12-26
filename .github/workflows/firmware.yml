@@ -1,0 +1,59 @@
+name: Firmware
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  QEMU_URL: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/qemu-riscv32-softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz
+  QEMU_SHA256: 373b37a68bae3ef441ead24a7bfc950fcbfc274cbdd2b628fc6915f179eb1d8e
+
+jobs:
+  host-tests:
+    name: Drive a simulated LCD on a PC
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Run the tests
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run --no-project --with pytest pytest firmware/tests -v
+
+  build:
+    name: Build tasmota32c3-lcd and run it in the emulator
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('firmware/build.py') }}
+      - name: Build
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run firmware/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tasmota32c3-lcd
+          path: firmware/dist/
+      - name: Install the emulator
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gdb-multiarch libslirp0
+          mkdir -p "$RUNNER_TEMP/qemu" && cd "$RUNNER_TEMP/qemu"
+          curl -LsSf -o qemu.tar.xz "$QEMU_URL"
+          echo "$QEMU_SHA256  qemu.tar.xz" | sha256sum -c
+          tar xf qemu.tar.xz
+      - name: Read the LCD in the emulator
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run firmware/tests/emulator.py --qemu "$RUNNER_TEMP/qemu/qemu/bin/qemu-system-riscv32"

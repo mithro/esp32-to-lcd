@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  diagrams:
+    name: Regenerate the diagrams and check they match
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Regenerate
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run scripts/draw_wiring.py
+      - name: Committed drawings are up to date
+        run: git diff --exit-code
