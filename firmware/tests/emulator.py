@@ -20,6 +20,7 @@ the image as it goes on a board.
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import os
 import pathlib
@@ -49,7 +50,7 @@ class Board:
         self.lcd = Lcd()
         self.out = self.enabled = 0
         self.now, self.before, self.clock_hi, self.waiting = 0.0, 0.0, 0, []
-        self.signal = {}                                       # by pin
+        self.signal, self.inverted = {}, {}                    # by pin
         self.duties, self.timer = {}, {}                       # by PWM channel
         self.bits, self.divider = {}, {}                       # by PWM timer
         self.pad = 0
@@ -64,6 +65,7 @@ class Board:
         os.close(writing)
         threading.Thread(target=self.watch, args=(reading,), daemon=True).start()
         self.gdb = subprocess.Popen(["gdb-multiarch", "-q", "-nx", str(ELF)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        atexit.register(self.close)                            # also when a check goes wrong half way
         os.set_blocking(self.gdb.stdout.fileno(), False)
         time.sleep(0.5)
         for line in ("set confirm off", "set pagination off", "set width 0", "set architecture riscv:rv32", f"target remote 127.0.0.1:{port}"):
@@ -123,6 +125,7 @@ class Board:
         else:
             if 0x554 <= register <= 0x554 + 4 * 21:
                 self.signal[(register - 0x554) // 4] = value & 0xFF
+                self.inverted[(register - 0x554) // 4] = value >> 8 & 1
             return
         level = self.out & self.enabled
         self.lcd.set(self.now, level >> RS & 1, sum((level >> pin & 1) << i for i, pin in enumerate(DATA)), level >> E & 1)
@@ -143,7 +146,8 @@ class Board:
     def high(self, pin: int) -> float:
         """For how many percent of the time a PWM pin is high, by all that decides it."""
         channel = self.signal[pin] - PWM_SIGNAL
-        return round(100 * self.duties[channel] / (1 << self.bits[self.timer[channel]]), 1)
+        on = 100 * self.duties[channel] / (1 << self.bits[self.timer[channel]])
+        return round(100 - on if self.inverted[pin] else on, 1)
 
     def khz(self, pin: int) -> float:
         timer = self.timer[self.signal[pin] - PWM_SIGNAL]
@@ -182,10 +186,29 @@ class Board:
                 return
         raise SystemExit("The emulator doesn't stop")
 
+    def until(self, *want: str, tries: int = 30) -> bool:
+        """Let it run until both lines are there. The emulator takes 2 s for each second of the chip's, so
+        this makes the screens a second older each time."""
+        for _ in range(tries):
+            if lines(self) == list(want):
+                return True
+            self.at_tick()
+            for since in ("since", "level_since", "screens"):
+                self.ask(f"set var Lcd.ui.{since} = Lcd.ui.{since} - 1000")
+            self.run(0.2)
+        return False
+
+    def at_tick(self) -> None:
+        """Stop where the driver isn't at work, and where a command can be given."""
+        self.ask("thbreak Xdrv74 if function == FUNC_EVERY_50_MSECOND")
+        for _ in range(5):                                     # a late SIGINT of run() can stop it elsewhere
+            if "Xdrv74" in self.ask("continue"):
+                return
+        raise SystemExit("The firmware stands still:\n" + self.ask("bt"))
+
     def command(self, text: str, seconds: float = 0.4) -> dict:
         """What the board answers to a command, from its own log."""
-        self.ask("thbreak Xdrv74 if function == FUNC_EVERY_50_MSECOND")
-        self.ask("continue")
+        self.at_tick()
         before = self.log()
         quoted = text.replace("\\", "\\\\").replace('"', '\\"')
         self.ask(f'call (void)ExecuteCommand("{quoted}", 0)')
@@ -239,25 +262,29 @@ def main() -> None:
         flash = pathlib.Path(d) / "flash.bin"
         flash.write_bytes(IMAGE.read_bytes().ljust(4 << 20, b"\xff"))
 
-        print("A new board looks for its contrast")
+        print("A new board")
         b = Board(args.qemu, flash, args.port)
         b.press(down=False)                                    # nobody is pressing BOOT
-        b.run(2.0)
-        shown = int(lines(b)[0].split()[-1])
-        check("the number goes down from 100", 80 < shown <= 95, True)
-        check("line 2", lines(b)[1], "Press BOOT: keep")
+        check("it says what comes next", b.until("Next: I try each", "contrast level"), True)
+        check("at a contrast that can be read", b.high(V0), of_v0(60))
         check("GPIO10 and GPIO4 have PWM signals of their own", (b.signal[V0], b.signal[LIGHT]), (PWM_SIGNAL, PWM_SIGNAL + 1))
-        check("GPIO10 is high for half of what is missing to 100, in %", b.high(V0), of_v0(shown))
         check("their frequencies in kHz", (b.khz(V0), b.khz(LIGHT)), (20.0, 1.0))
         check("the backlight is on, on a pin at its strongest", (b.light, b.pad >> 10 & 3), (100.0, 3))
+        check("Lcd says so too", b.command("Lcd")["Lcd"]["State"], "about to try contrast levels")
+        check("what to do", b.until("Press BOOT when", "text looks clear"), True)
+        for level in (100, 95, 90):
+            check(f"it tries {level}", (b.until("Trying contrast", f"level {level}%"), b.high(V0)), (True, of_v0(level)))
+        check("it asks", (b.until("Is this clear?", "Then press BOOT"), b.high(V0)), (True, of_v0(90)))
         b.press(down=True)
+        check("BOOT keeps it", lines(b), ["Contrast saved", "at level 90%"])
         kept = b.command("Lcd")["Lcd"]
-        check("BOOT keeps it", (kept["Chosen"], kept["Sweep"], b.high(V0)), (1, 0, of_v0(kept["Contrast"])))
+        check("Lcd", (kept["State"], kept["Contrast"], kept["Chosen"], kept["Sweep"], b.high(V0)), ("contrast saved", 90, 1, 0, of_v0(90)))
         b.press(down=False)
-        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.2.0", "No WiFi"))
+        check("how to change it", b.until("To change it,", "press BOOT again"), True)
+        check("then the WiFi", (b.until("To set up WiFi,", "restart me"), b.command("Lcd")["Lcd"]["State"]), (True, "WiFi not set up"))
 
         print("Commands")
-        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.2.0)")
+        check("version", b.command("Status 2")["StatusFWR"]["Version"], "16.1.0(lcd-0.3.0)")
         check("template", b.command("Template")["NAME"], "ESP32 to LCD")
         b.command("DisplayText Hello from MQTT, on two lines")
         check("long text", lines(b), ["Hello from MQTT,", " on two lines"])
@@ -277,13 +304,16 @@ def main() -> None:
         check("LcdBrightness 50", (b.command("LcdBrightness 50"), b.light), ({"LcdBrightness": 50}, 24.9))
         check("LcdBrightness out of range", (b.command("LcdBrightness 0"), b.light), ({"LcdBrightness": 50}, 24.9))
         check("LcdContrast", (b.command("LcdContrast 72"), b.high(V0)), ({"LcdContrast": 72}, 14.0))
+        check("it says so", lines(b), ["Contrast saved", "at level 72%"])
         check("LcdContrast out of range", b.command("LcdContrast 101"), {"LcdContrast": 72})
+        check("nor does it take words", (b.command("LcdContrast off"), b.command("LcdBrightness on")), ({"LcdContrast": 72}, {"LcdBrightness": 50}))
+        check("then the text is back", b.until("Lid", "21.5 °C °!"), True)
         b.command("DisplayClear")
         check("DisplayClear", lines(b), ["", ""])
         b.command("DisplayText [z]still here")
         b.command("LcdBacklight off")
         b.command("LcdSweep 1", 1.5)
-        check("LcdSweep 1 puts the light on", (lines(b)[1], b.light), ("Press BOOT: keep", 24.9))
+        check("LcdSweep 1 puts the light on", (lines(b), b.light), (["Next: I try each", "contrast level"], 24.9))
         b.command("LcdSweep 0")
         check("LcdSweep 0", (lines(b)[0], b.high(V0), b.light), ("still here", 14.0, 0.0))
 
@@ -298,8 +328,7 @@ def main() -> None:
         b.command("Restart 1", 0.1)
         b.until_restart()
         b.press(down=False)
-        b.run(1.5)
-        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.2.0", "No WiFi"))
+        check("start-up screen", b.until("ESP32 LCD  0.3.0", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
         check("the LCD's own complaints", b.lcd.faults, [])
         b.close()
@@ -307,24 +336,22 @@ def main() -> None:
         print("After a power cut")
         b = Board(args.qemu, flash, args.port + 1)
         b.press(down=False)
-        b.run(1.5)
+        check("start-up screen", b.until("ESP32 LCD  0.3.0", "Starting"), True)
         check("contrast and backlight were kept", (b.high(V0), b.light, b.command("LcdBrightness")), (14.0, 0.0, {"LcdBrightness": 50}))
-        check("start-up screen", (lines(b)[0], lines(b)[1][:7]), ("ESP32 LCD  0.2.0", "No WiFi"))
         b.press(down=True)
-        check("BOOT looks for the contrast again", lines(b)[1], "Press BOOT: keep")
+        check("BOOT starts trying again", (lines(b), b.high(V0)), (["Next: I try each", "contrast level"], 14.0))
         b.press(down=False)
-        b.ask("set var Lcd.sweeps = 1")
-        b.ask("set var Lcd.contrast = 0")
-        b.run(2.5)
-        check("and that ends by itself", (lines(b)[0], b.high(V0)), ("ESP32 LCD  0.2.0", 14.0))
+        check("from the darkest", (b.until("Trying contrast", "level 100%"), b.high(V0)), (True, 0.0))
+        b.ask("set var Lcd.ui.up = 1")                         # the rest of the way takes two minutes
+        b.ask("set var Lcd.ui.level = 100")
+        check("and that ends by itself", (b.until("To set up WiFi,", "restart me"), b.high(V0)), (True, 14.0))
         check("the LCD's own complaints", b.lcd.faults, [])
 
         print("Reset 4 forgets the contrast")
         b.command("Reset 4", 0.1)
         b.until_restart()
         b.press(down=False)
-        b.run(1.0)
-        check("it looks for one again", (lines(b)[1], b.light), ("Press BOOT: keep", 100.0))
+        check("it asks for one again", (b.until("Next: I try each", "contrast level"), b.high(V0), b.light), (True, of_v0(60), 100.0))
         b.close()
     if check.failed:
         raise SystemExit(f"{len(check.failed)} wrong: " + ", ".join(check.failed))

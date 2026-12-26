@@ -17,10 +17,10 @@
 #undef  USE_DISPLAY_SEVENSEG
 #undef  USE_DISPLAY_MODES1TO5           // shows what is sent. A rule can show the time or a sensor
 #ifndef USE_UFILESYS
-#define USE_UFILESYS                    // where the contrast is kept
+#define USE_UFILESYS                    // where contrast and backlight are kept
 #endif
 #endif
-#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.2.0" without its name
+#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.3.0" without its name
 
 #undef  PROJECT
 #define PROJECT             "lcd"
@@ -30,6 +30,9 @@
 #define OTA_URL             ""          // a stock tasmota32c3 image would not have the driver
 #undef  APP_TIMEZONE
 #define APP_TIMEZONE        0           // UTC until it is set; 99 would be Tasmota's Amsterdam rules
+
+#undef  WIFI_SCAN_AT_RESTART
+#define WIFI_SCAN_AT_RESTART true       // SetOption56: look for the strongest access point at each start
 
 #ifndef DISABLE_REFERER_CHK
 #define DISABLE_REFERER_CHK             // SetOption128: commands over HTTP, as gdoc2netcfg sends them, without a Referer.
