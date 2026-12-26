@@ -316,7 +316,7 @@ def main() -> None:
 
         print("The sliders of the web page, but not the request that they send")
         b.at_tick()
-        b.ask("set var Lcd.ui.phase = 3")                      # UI_HAND
+        b.ask("set var Lcd.ui.phase = UI_HAND")
         b.ask("set var Lcd.ui.level = 55")
         b.ask("set var LcdSettings.brightness = 70")
         b.ask("set var Lcd.unsettled = 200")
