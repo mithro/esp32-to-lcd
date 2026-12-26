@@ -190,6 +190,15 @@ class Board:
                 return
         raise SystemExit("The emulator doesn't stop")
 
+    def run_chip(self, seconds: float) -> None:
+        """The same by the chip's own clock, which doesn't keep pace with the PC's."""
+        end = self.now + seconds * 1e6
+        for _ in range(100):
+            if self.now >= end:
+                return
+            self.run(1)
+        raise SystemExit("The chip's clock stands still")
+
     def until_first(self, line: str) -> bool:
         return self.until(line, None)
 
@@ -324,19 +333,21 @@ def main() -> None:
         b.run(0.4)
         check("contrast and brightness", (lines(b), b.high(V0), b.command("LcdBrightness")), (["Setting contrast", "level 55%"], of_v0(55), {"LcdBrightness": 70}))
         check("a contrast that stays is kept", (b.until("Contrast saved", "at level 55%"), b.command("Lcd")["Lcd"]["Contrast"]), (True, 55))
-        b.run(2.5)
+        b.run_chip(2.5)
         check("nothing is written while a slider moves", b.ask("print LcdSettings.crc32").split("= ")[1] == saved, True)
         b.at_tick()
         b.ask("set var Lcd.unsettled = 0")
-        b.run(4)
+        b.run_chip(3)
         check("and it is afterwards", b.ask("print LcdSettings.crc32").split("= ")[1] == saved, False)
         b.command("Backlog LcdContrast 72; LcdBrightness 50", 1)
         b.until("still here", "")
 
         print("Put right by itself")
+        b.at_tick()
         b.lcd.byte(b.lcd.ready_at + 1, 0, 0x01)                # cleared, by a disturbance
         b.lcd.nibble(b.lcd.ready_at + 1e4, 0, 4)               # and half a byte
-        b.run(11)
+        check("the text is gone", lines(b)[0] == "still here", False)
+        b.run_chip(11)
         check("within 10 s", lines(b)[0], "still here")
         check("the LCD's own complaints", b.lcd.faults, [])
 
