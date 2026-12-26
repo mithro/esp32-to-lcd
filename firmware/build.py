@@ -84,7 +84,7 @@ def checkout() -> None:
         raise SystemExit("The Tasmota checkout has changes this build did not make:\n" + changed)
     for name, path in SETTINGS.items():
         with open(os.path.join(TREE, path), encoding="utf-8") as f:
-            if not re.search(rf"^#ifndef {name}$", f.read(), re.M):
+            if not re.search(rf"^\s*#\s*ifndef\s+{name}\b", f.read(), re.M):
                 raise SystemExit(f"{path} has no #ifndef {name} any more, so the overlay sets nothing: look what took its place")
     for patch in PATCHES:
         run(["git", "apply", os.path.join(HERE, patch)], cwd=TREE)

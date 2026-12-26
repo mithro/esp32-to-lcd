@@ -20,10 +20,10 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 | Step | State |
 |---|---|
-| 1. Wiring | the text is clear on a 1602A, at contrast 60 (2026-12-27), with the backlight's K still on G |
+| 1. Wiring | the text is clear on a 1602A (2026-12-27), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
-| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.4.1 runs on a SuperMini, on Wi-Fi and MQTT, and it answers what the web page's two sliders send (2026-12-27) |
-| 4. Still to try on a board | the backlight on pin 4; moving the sliders in a browser; text over MQTT; going on for long with the Wi-Fi away |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.4.1 runs on a SuperMini, on Wi-Fi. It shows text sent over MQTT, and answers what the web page's two sliders send (2026-12-27) |
+| 4. Not confirmed on a board | the backlight on pin 4; the web page in a browser, with its text boxes and switch; going on for long with the Wi-Fi away |
 
 ## Wiring
 
