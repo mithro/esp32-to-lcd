@@ -1,0 +1,22 @@
+Save the settings again just before a restart.
+
+Tasmota saves them about a second before it restarts. Whatever is set in that second
+is answered as done and then lost. A tool that sends one command after the other over
+HTTP runs into this when one of them, such as Hostname, asks for a restart.
+
+SPDX-License-Identifier: GPL-3.0-only, as Tasmota.
+
+diff --git a/tasmota/tasmota_support/support_tasmota.ino b/tasmota/tasmota_support/support_tasmota.ino
+index 0f96b7b..63232bf 100644
+--- a/tasmota/tasmota_support/support_tasmota.ino
++++ b/tasmota/tasmota_support/support_tasmota.ino
+@@ -1655,6 +1655,9 @@ void Every250mSeconds(void)
+ 
+       TasmotaGlobal.restart_flag--;
+       if (TasmotaGlobal.restart_flag <= 0) {
++        // The save above was a second ago. Keep what has been set since: a tool that sends
++        // its commands one after the other over HTTP has had them answered as done.
++        SettingsSaveAll();
+         AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_APPLICATION "%s"), (TasmotaGlobal.restart_halt) ? PSTR("Halted") : (TasmotaGlobal.restart_deepsleep) ? PSTR("Sleeping") : PSTR(D_RESTARTING));
+         EspRestart();
+       }

@@ -1,0 +1,79 @@
+Keep USB on whether or not a computer is there at start, and don't let a computer
+that isn't reading hold the firmware up.
+
+From mithro/Tasmota, branch esp32-to-gps: commits 4e5c0ac, b7681ad, d26f9ac,
+d7a61d1, 26c5ee6 and 656b917 (its pull requests 3 and 4), put on Tasmota 16.1.0.
+Tested there on three ESP32-C3 boards: esp32-to-gps, firmware/docs/HWTEST-RESULTS.md,
+"USB console faults". Emptying the receive side was added here.
+SPDX-License-Identifier: GPL-3.0-only, as Tasmota.
+
+diff --git a/tasmota/tasmota.ino b/tasmota/tasmota.ino
+index 1968712..ea7353d 100644
+--- a/tasmota/tasmota.ino
++++ b/tasmota/tasmota.ino
+@@ -529,8 +529,46 @@ void setup(void) {
+     is_connected_to_USB = false;
+   }
+ 
++#if ARDUINO_USB_MODE && SOC_USB_SERIAL_JTAG_SUPPORTED
++  // Keep the USB-Serial-JTAG console whether or not a host was seen above.
++  // Upstream falls back to UART0 when no SOF arrives within 250 ms, and the
++  // ~HWCDC() that does it leaves D+/D- driven low, so the node is invisible on
++  // USB until its next reset. A host is rarely that quick: a Pi Zero's USB
++  // comes up ~6 s after a shared power-up, and a hot plug takes longer than
++  // 250 ms to its first SOF (hub status poll + 100 ms debounce + port reset).
++  // The USB-Serial-JTAG enumerates in hardware, so left running it appears
++  // whenever a host turns up, even hours later (esp32-to-gps issue #10).
++  // Writes stay short with no host reading: see setTxTimeoutMs() below.
++  if (!is_connected_to_USB) {
++    is_connected_to_USB = true;
++    AddLog(LOG_LEVEL_INFO, PSTR("CMD: No USB host yet, keeping USB CDC for when one appears"));
++  }
++#endif  // ARDUINO_USB_MODE && SOC_USB_SERIAL_JTAG_SUPPORTED
++
+   if (is_connected_to_USB) {
+     // TasConsole is already running
++#if ARDUINO_USB_MODE && SOC_USB_SERIAL_JTAG_SUPPORTED
++    // Barely block on the console. Plugged in but with no host reading the
++    // port (the cable powers the node, nothing has the tty open), the core's
++    // HWCDC::write() retries a full 256-byte ring 20 times at the TX timeout,
++    // 100 ms by default: 2 s per log line, which stalled every web command by
++    // 2 s and the main loop for a minute at a time (esp32-to-gps,
++    // arduino-esp32 3.3.12). 1 ms (one tick at CONFIG_FREERTOS_HZ 1000) caps
++    // that, with nothing reading, at about 20 ms per write() call.
++    // Not 0: with no timeout write() drops whatever does not fit the ring at
++    // once even while the host is reading, and flush() always discards the
++    // queue, so a Status 0 typed at the console lost most of its reply.
++    // TasConsoleInput() skips flush() on this console for the same reason.
++    HWCDCSerial.setTxTimeoutMs(1);
++    // Empty the receive side. A packet that came in before begin() just now has had
++    // its interrupt cleared, so nothing would ever read it, and with the FIFO full the
++    // host cannot send another: the console prints but takes no commands. A software
++    // restart keeps the FIFO, so it would not help either.
++    uint8_t early[64];
++    for (uint32_t i = 0; i < 16 && usb_serial_jtag_ll_rxfifo_data_available(); i++) {
++      usb_serial_jtag_ll_read_rxfifo(early, sizeof(early));
++    }
++#endif  // ARDUINO_USB_MODE && SOC_USB_SERIAL_JTAG_SUPPORTED
+ #if !ARDUINO_USB_MODE
+     USB.begin();                 // This needs a serial console with DTR/DSR support
+ #endif  // No ARDUINO_USB_MODE
+diff --git a/tasmota/tasmota_support/support_tasmota.ino b/tasmota/tasmota_support/support_tasmota.ino
+index 0f96b7b..dab5666 100644
+--- a/tasmota/tasmota_support/support_tasmota.ino
++++ b/tasmota/tasmota_support/support_tasmota.ino
+@@ -2055,7 +2055,14 @@ void TasConsoleInput(void) {
+       }
+       console_buffer = "";
+       console_buffer_overrun = false;
++#if ARDUINO_USB_MODE && SOC_USB_SERIAL_JTAG_SUPPORTED
++      // No flush() on the USB-Serial-JTAG console: the ISR sends the TX ring
++      // on its own, and HWCDC::flush() empties the ring (and marks the port
++      // disconnected) as soon as the host takes nothing for one TX timeout,
++      // which would cut off the reply just written (arduino-esp32 3.3.12).
++#else
+       TasConsole.flush();
++#endif  // ARDUINO_USB_MODE && SOC_USB_SERIAL_JTAG_SUPPORTED
+       return;
+     }
+   }

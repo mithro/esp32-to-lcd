@@ -1,0 +1,10 @@
+tmp/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.worktrees/
+.claude/worktrees/
+# your own settings: never commit WiFi names, passwords or addresses
+config/*
+!config/example.txt
