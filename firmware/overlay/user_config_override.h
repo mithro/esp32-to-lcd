@@ -17,10 +17,10 @@
 #undef  USE_DISPLAY_SEVENSEG
 #undef  USE_DISPLAY_MODES1TO5           // shows what is sent. A rule can show the time or a sensor
 #ifndef USE_UFILESYS
-#define USE_UFILESYS                    // where the contrast is kept
+#define USE_UFILESYS                    // where contrast and backlight are kept
 #endif
 #endif
-#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.1.0" without its name
+#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.4.1" without its name
 
 #undef  PROJECT
 #define PROJECT             "lcd"
@@ -30,6 +30,10 @@
 #define OTA_URL             ""          // a stock tasmota32c3 image would not have the driver
 #undef  APP_TIMEZONE
 #define APP_TIMEZONE        0           // UTC until it is set; 99 would be Tasmota's Amsterdam rules
+
+// The LCD goes on showing its text when the network is away: no restart after 100 tries to join it
+#undef  WIFI_MAX_RETRY_RESTART
+#define WIFI_MAX_RETRY_RESTART 0
 
 #ifndef DISABLE_REFERER_CHK
 #define DISABLE_REFERER_CHK             // SetOption128: commands over HTTP, as gdoc2netcfg sends them, without a Referer.
@@ -42,10 +46,10 @@
 #undef  APP_POWERON_STATE
 #define APP_POWERON_STATE   POWER_ALL_ON
 
-// The LCD's pins, GPIO0, 1, 3, 5, 6, 7 and 10, are None, so that nothing else can be put on
-// them. xdrv_74_lcd.ino uses them, and GPIO9, the BOOT button. The others are "User".
+// The LCD's pins, GPIO0, 1, 3, 4, 5, 6, 7 and 10, are None, so that nothing else can be put on
+// them. xdrv_74_lcd.ino uses them. The others are "User".
 #undef  USER_TEMPLATE
-#define USER_TEMPLATE "{\"NAME\":\"ESP32 to LCD\",\"GPIO\":[0,0,1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,1,1],\"FLAG\":0,\"BASE\":1}"
+#define USER_TEMPLATE "{\"NAME\":\"ESP32 to LCD\",\"GPIO\":[0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,1,1],\"FLAG\":0,\"BASE\":1}"
 #undef  MODULE
 #define MODULE              USER_MODULE
 

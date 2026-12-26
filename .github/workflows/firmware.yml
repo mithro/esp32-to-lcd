@@ -16,6 +16,7 @@ jobs:
   host-tests:
     name: Drive a simulated LCD on a PC
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Install uv
@@ -28,6 +29,7 @@ jobs:
   build:
     name: Build tasmota32c3-lcd and run it in the emulator
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Install uv
@@ -48,11 +50,12 @@ jobs:
       - name: Install the emulator
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q gdb-multiarch libslirp0
+          sudo apt-get install -y -q gdb-multiarch libslirp0 libsdl2-2.0-0 libpixman-1-0
           mkdir -p "$RUNNER_TEMP/qemu" && cd "$RUNNER_TEMP/qemu"
           curl -LsSf -o qemu.tar.xz "$QEMU_URL"
           echo "$QEMU_SHA256  qemu.tar.xz" | sha256sum -c
           tar xf qemu.tar.xz
+          qemu/bin/qemu-system-riscv32 --version
       - name: Read the LCD in the emulator
         run: |
           export PATH="$HOME/.local/bin:$PATH"

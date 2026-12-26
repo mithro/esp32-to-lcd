@@ -22,5 +22,8 @@ NtpServer1 pool.ntp.org
 # Timezone 99 with TimeStd and TimeDst sets daylight saving: see Tasmota's docs
 Timezone +00:00
 
-# --- contrast, if you know it. The BOOT button does the same ---
+# --- contrast, if 60 is hard to read. The web page has a slider for it ---
 # LcdContrast 85
+
+# --- backlight, with K on pin 4 ---
+# Backlog LcdBacklight 1; LcdBrightness 100

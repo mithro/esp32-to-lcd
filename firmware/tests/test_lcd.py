@@ -6,7 +6,7 @@ import itertools
 
 import pytest
 
-SCREEN = ["ESP32 LCD  0.1.0", "No WiFi  0:00:12"]
+SCREEN = ["ESP32 LCD  1.2.3", "No WiFi  0:00:12"]
 
 
 def test_after_power_on(board):
@@ -137,3 +137,19 @@ def test_contrast(library):
     assert duty[100] == 0 and duty[0] == 511
     assert all(a > b for a, b in zip(duty, duty[1:]))
     assert library.host_duty(1000) == 0
+
+
+def test_brightness(library):
+    on = [library.host_light(b) for b in range(101)]
+    assert on[0] == 0 and on[1] == 1 and on[100] == 1023
+    assert all(a <= b for a, b in zip(on, on[1:])) and all(o > 0 for o in on[1:])
+    assert library.host_light(1000) == 1023
+
+
+def test_a_contrast_kept_by_0_1_0_looks_the_same(library):
+    """Its PWM took duties of 0 to 255, but got (100 - contrast) * 1023 / 200 of them."""
+    for old in range(85, 101):
+        new = library.host_from_010(old)
+        assert 40 <= new <= 100
+        assert abs((100 - old) * 1023 // 200 / 256 - library.host_duty(new) / 1024) < 0.02, old
+    assert {library.host_from_010(old) for old in [*range(85), 101, 255]} == {60}   # not readable: the usual one

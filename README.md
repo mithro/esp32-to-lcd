@@ -11,21 +11,19 @@ DisplayText [z]Oven[l2c1]21.5 °C
 ```
 
 The firmware also sets the LCD's contrast, so no potentiometer is needed: a resistor and a
-capacitor do.
+capacitor do. And it switches and dims the backlight.
 
 This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 [esp32-to-uart](https://github.com/mithro/esp32-to-uart) and follows their layout.
 
 ## Status
 
-**Not tried on a board yet.**
-
 | Step | State |
 |---|---|
-| 1. Wiring | drawn, not tried |
+| 1. Wiring | text can be read on a 1602A (2026-12-26), with the backlight's K still on G |
 | 2. Driver | the right text, at the right speed, on a simulated LCD |
-| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, BOOT button, restart, power cut |
-| 4. Still to try on a board | everything above on a real LCD; Wi-Fi, MQTT and USB |
+| 3. Firmware for the ESP32-C3 | the built image does the same in Espressif's emulator: text, contrast, backlight, restart, power cut. 0.3.0 runs on a SuperMini and answers over USB (2026-12-26) |
+| 4. Still to try on a board | 0.4.1, its screens and its web page; the backlight on pin 4; Wi-Fi and MQTT |
 
 ## Wiring
 
@@ -33,7 +31,8 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 | Wire | LCD | SuperMini | What it carries |
 |---|---|---|---|
-| black | VSS, RW, K | G | ground. RW on ground: the LCD is only written to |
+| black | VSS, RW | G | ground. RW on ground: the LCD is only written to |
+| black | K | 4 (GPIO4) | the backlight's other side. The pin switches it. On G instead, it is always on |
 | red | VDD, A | 5V | power, and the backlight |
 | brown | V0 | 10 (GPIO10), through **1k** | contrast. **10 µF** from V0 to G, its plus side on V0 |
 | orange | RS | 0 (GPIO0) | command or text |
@@ -45,8 +44,10 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 * **RW must be on G.** On anything else the LCD could put 5 V on the ESP32's pins, which take
   3.3 V.
-* **Look for a resistor at the backlight** (A and K) before you connect A to 5V. With none on the LCD's
-  board, put 100 ohm in that wire.
+* **Look for a resistor at the backlight** (A and K) before you connect A to 5V: often R8, marked 101 or 1000 for
+  100 ohm. With none on the LCD's board, put 100 ohm in that wire. Without it, too much current goes through pin 4.
+* **Look whether K is joined to VSS on the LCD's own board** before you put K on pin 4. With the wires off, a meter must
+  show no connection between the two. If there is one, leave K on G: pin 4 would be shorted to ground.
 * D0 to D3 stay empty.
 * Unplug USB before you move a wire.
 
@@ -56,30 +57,36 @@ This is a sibling of [esp32-to-ir](https://github.com/mithro/esp32-to-ir) and
 
 1. Wire it, with USB unplugged.
 2. [Build the firmware and write it to the SuperMini](firmware/README.md).
-3. The LCD now goes through its contrasts, from the darkest to blank, one a second, with the number on
-   it:
+3. The LCD shows its version, and then how it stands with the Wi-Fi. **Nothing needs to be pressed**, and it runs like this for
+   as long as you like, also without any Wi-Fi:
 
    ```
-   Contrast      85
-   Press BOOT: keep
+   ESP32 LCD  0.4.1     WiFi not set up
+   Starting             On for   0:00:42
    ```
 
-   **Press the SuperMini's BOOT button when it is easy to read.** That one is kept. This needs no
-   Wi-Fi and no computer.
-4. After that it shows the version, and how long it has been running. The seconds going up mean that
-   all is well:
-
-   ```
-   ESP32 LCD  0.1.0
-   No WiFi  0:00:42
-   ```
+   In between it names the network to join for setting up the Wi-Fi, and the address to open there.
+4. If the text is hard to read, set the contrast with `LcdContrast` over USB, or on the web page once it is on the Wi-Fi. It starts out at 60, of 100.
 5. Set the Wi-Fi, a password and MQTT: [config/example.txt](config/example.txt) has the
-   commands with placeholders. Line 2 then shows the address.
+   commands with placeholders. Once it is connected, it says `Open in browser:` and its address.
+
+[docs/screens.md](docs/screens.md) has every screen, and what it means.
+
+## The web page
+
+Open the address that the LCD shows, on a phone or a computer. Under Tasmota's own button there is a box *LCD*:
+
+* **Contrast** and **Backlight brightness**, two sliders. They take effect as you move them, and are kept 2 seconds after you
+  stop.
+* **Backlight on**, a switch. It and the brightness need K on pin 4.
+* **Text on the LCD**, two lines of 16. With both empty, the LCD goes back to its own screens.
+
+Set a `WebPassword`, or everybody in your network can do the same.
 
 ## Showing text
 
 Send Tasmota's `DisplayText` to the MQTT topic `cmnd/<Topic>/DisplayText`, to `/cm?cmnd=` over HTTP, or
-type it on the web page's *Console* or over USB. The first text takes the place of the start-up screen.
+type it on the web page's *Console* or over USB. The first text takes the place of its own screens.
 
 | | |
 |---|---|
@@ -88,7 +95,7 @@ type it on the web page's *Console* or over USB. The first text takes the place 
 | `DisplayText [z]A long text goes on in line 2` | what doesn't fit on two lines is left out |
 | `DisplayText [z][tS][l2c1][T]` | the time and the date, once |
 | `DisplayClear` | clear |
-| `Power 0`, `Power 1` | text off and on. The backlight stays on: it is wired to 5V |
+| `Power 0`, `Power 1` | text and backlight off and on. With K on G, the backlight stays on |
 
 `°` and `µ` can be sent as they are. The LCD has no other accents or signs, and shows `?` for them. Its own
 characters go in by number: `~7E` is an arrow to the right on most of them.
@@ -106,15 +113,27 @@ Rule1 1
 | | |
 |---|---|
 | `LcdContrast` | what it is now |
-| `LcdContrast 85` | set and keep it: 0 is blank, 100 the darkest |
-| `LcdSweep 1` | go through them again, for two minutes at most. The BOOT button does the same |
-| `Lcd` | what is on the LCD, and the contrast |
+| `LcdContrast 85` | set and keep it: 0 is blank, 100 the darkest. 60 until one is chosen |
+| `LcdSweep 1` | show the levels from 100 to 40 and back, 5 seconds each, to find the one you like. It ends by itself after two minutes, changes nothing, and `LcdSweep 0` stops it |
+| `Lcd` | what it is doing, in words, what is on the LCD, and the settings |
+
+## Backlight
+
+With K on pin 4:
+
+| | |
+|---|---|
+| `LcdBacklight 0`, `1`, `2` | off, on, the other way round. The text stays |
+| `LcdBrightness 40` | 1 to 100 |
+
+Both are kept over a restart and a power cut. It starts out on, at 100.
 
 ## What is in here
 
 | | |
 |---|---|
 | [docs/wiring.md](docs/wiring.md) | the wiring, and why |
+| [docs/screens.md](docs/screens.md) | every screen, and what it means |
 | [firmware/](firmware/README.md) | the driver, settings and patches for Tasmota, build, flash and tests |
 | [config/example.txt](config/example.txt) | settings with placeholders |
 | [scripts/draw_wiring.py](scripts/draw_wiring.py) | draws the diagram: `uv run scripts/draw_wiring.py` |

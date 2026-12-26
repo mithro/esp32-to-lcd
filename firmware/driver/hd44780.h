@@ -131,4 +131,12 @@ static uint32_t lcd_duty(uint32_t contrast) {
   return (100 - contrast) * 1023 / 200;
 }
 
+// Brightness 0 to 100, as a duty of 0 to 1023 for which the backlight is on. Squared, so that the
+// steps look even.
+static uint32_t lcd_light(uint32_t brightness) {
+  if (brightness > 100) { brightness = 100; }
+  uint32_t on = brightness * brightness * 1023 / 10000;
+  return (brightness && !on) ? 1 : on;
+}
+
 #endif  // HD44780_H

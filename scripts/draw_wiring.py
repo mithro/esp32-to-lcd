@@ -32,7 +32,7 @@ LCD = [("VSS", "black"), ("VDD", "red"), ("V0", "brown"), ("RS", "orange"), ("RW
 # The SuperMini with its USB-C at the bottom: pads from the top down
 LEFT = ["0", "1", "2", "3", "4", "3.3", "G", "5V"]
 RIGHT = ["21", "20", "10", "9", "8", "7", "6", "5"]
-GOES_TO = {"VSS": "G", "VDD": "5V", "V0": "10", "RS": "0", "RW": "G", "E": "1", "D4": "3", "D5": "5", "D6": "6", "D7": "7", "A": "5V", "K": "G"}
+GOES_TO = {"VSS": "G", "VDD": "5V", "V0": "10", "RS": "0", "RW": "G", "E": "1", "D4": "3", "D5": "5", "D6": "6", "D7": "7", "A": "5V", "K": "4"}
 
 
 class Svg:
@@ -49,14 +49,19 @@ class Svg:
     def text(self, x, y, s, size=24.0, weight=400, fill=INK, anchor="start"):
         self.o.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size:.0f}" font-weight="{weight}" fill="{fill}" text-anchor="{anchor}">{escape(s)}</text>')
 
-    def path(self, pts, stroke, sw):
+    def path(self, pts, stroke, sw, bridge=None):
         d = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
+        if bridge:
+            x, y = bridge
+            up = f" L{x:.1f} {pts[2][1]:.1f}"
+            d = d.replace(up, f" L{x:.1f} {y + 17:.1f} A17 17 0 0 0 {x:.1f} {y - 17:.1f}{up}")
         self.o.append(f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{sw:.1f}" stroke-linejoin="round" stroke-linecap="round"/>')
 
-    def wire(self, colour, *lines):
+    def wire(self, colour, *lines, bridge=None):
+        """bridge is where the first line goes over another of the same colour: up, with a bow to the right."""
         for width, stroke in ((19, "#fff"), (12, INK), (8.4, COLOURS[colour])):
             for pts in lines:
-                self.path(pts, stroke, width)
+                self.path(pts, stroke, width, bridge if pts is lines[0] else None)
 
     def join(self, x, y, colour):
         self.circle(x, y, 9, COLOURS[colour], INK, 2.2)
@@ -122,20 +127,22 @@ def main() -> None:
     def y(name):
         return pins[name][1]
 
-    black, red = lx + 80, lx + 128                 # what G and 5V are shared along
+    black, red = lx + 80, lx + 118                 # what G and 5V are shared along
+    light = lx + 154                               # K, on its way up to 4
     right = pads["10"][0] + 72                     # the wires that go round to the far side
     low = y("K") + 26
     cap, one_k = lx + 250, lx + 440
-    v.wire("black", [pins["VSS"], (cap, y("VSS"))], [(black, y("VSS")), (black, y("K")), pins["K"]], [pins["RW"], (black, y("RW"))], [(black, pads["G"][1]), pads["G"]])
+    v.wire("black", [pins["VSS"], (cap, y("VSS"))], [(black, y("VSS")), (black, pads["G"][1]), pads["G"]], [pins["RW"], (black, y("RW"))])
     v.wire("red", [pins["VDD"], (red, y("VDD")), (red, y("A")), pins["A"]], [(red, pads["5V"][1]), pads["5V"]])
     v.wire("brown", [pins["V0"], (right, y("V0")), (right, pads["10"][1]), pads["10"]], [(cap, y("VSS")), (cap + 100, y("VSS")), (cap + 100, y("V0"))])
     v.wire("orange", [pins["RS"], (ex - 80, y("RS")), (ex - 80, pads["0"][1]), pads["0"]])
     v.wire("yellow", [pins["E"], (ex - 120, y("E")), (ex - 120, pads["1"][1]), pads["1"]])
     v.wire("green", [pins["D4"], (ex - 120, y("D4")), (ex - 120, pads["3"][1]), pads["3"]])
+    v.wire("black", [pins["K"], (light, y("K")), (light, pads["4"][1]), pads["4"]], bridge=(light, pads["G"][1]))
     for i, (name, pad) in enumerate((("D5", "5"), ("D6", "6"), ("D7", "7"))):
-        down, across, up = lx + 280 - 40 * i, low + 40 * i - 40, right + 40 * i
+        down, across, up = lx + 290 - 40 * i, low + 40 * i - 40, right + 40 * i
         v.wire(COLOUR_OF[name], [pins[name], (down, y(name)), (down, across), (up, across), (up, pads[pad][1]), pads[pad]])
-    for jx, jy, colour in ((black, y("VSS"), "black"), (black, y("RW"), "black"), (black, pads["G"][1], "black"), (red, pads["5V"][1], "red"), (cap + 100, y("V0"), "brown")):
+    for jx, jy, colour in ((black, y("VSS"), "black"), (black, y("RW"), "black"), (red, pads["5V"][1], "red"), (cap + 100, y("V0"), "brown")):
         v.join(jx, jy, colour)
     part(v, cap, y("VSS"), "10 \u00b5F")
     v.text(cap + 78, y("VSS") - 18, "+", 28, 700)
