@@ -20,7 +20,7 @@
 #define USE_UFILESYS                    // where contrast and backlight are kept
 #endif
 #endif
-#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.4.0" without its name
+#define LCD_VERSION         (&CODE_IMAGE_STR[4])  // "lcd-0.4.1" without its name
 
 #undef  PROJECT
 #define PROJECT             "lcd"

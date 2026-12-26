@@ -4,8 +4,8 @@ Tasmota for an ESP32-C3 SuperMini with a 1602A character LCD, wired as in
 [docs/wiring.md](../docs/wiring.md).
 
 > [!NOTE]
-> 0.2.0 was written to one SuperMini (ESP32-C3 v0.4) on 2026-12-26: it starts, answers over USB, and its text can be read
-> on the LCD. 0.3.0 and 0.4.0 haven't been on a board. See *Test* for what has been checked without one.
+> 0.3.0 was written to one SuperMini (ESP32-C3 v0.4) on 2026-12-26: it starts, answers over USB, and the text of 0.2.0 could
+> be read on the LCD. 0.3.1 and 0.4.1 haven't been on a board. See *Test* for what has been checked without one.
 
 | Folder | |
 |---|---|
@@ -44,7 +44,8 @@ display commands.
 All three come from [esp32-to-uart](https://github.com/mithro/esp32-to-uart/blob/main/firmware/README.md),
 where they are explained and tested.
 
-It looks for the strongest access point at each start (`SetOption56 1`). `/cm` takes commands without a `Referer` (`SetOption128 1`), as gdoc2netcfg and similar
+It looks for the strongest access point at each start: `SetOption56 1`, which is set on a new board. One that was updated keeps
+what it had, so send it there. `/cm` takes commands without a `Referer` (`SetOption128 1`), as gdoc2netcfg and similar
 tools send them. Set a `WebPassword`: it is what keeps others out.
 
 ## Build
@@ -55,7 +56,7 @@ uv run firmware/build.py
 
 This fetches Tasmota at the release pinned in `build.py`, adds the driver, applies the patches and
 settings, builds with pioarduino (the PlatformIO fork that Tasmota uses) and puts the
-images in `firmware/dist/`. The branch `firmware-0.4.0` holds built ones.
+images in `firmware/dist/`. The branch `firmware-0.4.1` holds built ones.
 
 ## Write it to a SuperMini
 
@@ -69,14 +70,15 @@ If the board isn't found, hold **BOOT** while you plug it in.
 
 Later versions can go on over Wi-Fi, with `tasmota32c3-lcd.bin` on the web page's
 *Firmware Upgrade*. That keeps the settings. `Status 2` shows the version:
-`16.1.0(lcd-0.4.0)` is this firmware's 0.4.0 on Tasmota 16.1.0.
+`16.1.0(lcd-0.4.1)` is this firmware's 0.4.1 on Tasmota 16.1.0.
 
 ## Versions
 
 | | |
 |---|---|
-| 0.4.0 | a web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text |
-| 0.3.0 | the LCD says what it is doing and what to press. Each contrast level stays for 5 seconds, and there is no jump from the palest to the darkest. It shows how to set up the Wi-Fi, and takes the strongest access point at each start (`SetOption56 1`) |
+| 0.4.1 | 0.3.1, and a web page with sliders for contrast and backlight brightness, a switch for the backlight, and the text. (0.4.0 was the same page without 0.3.1) |
+| 0.3.1 | it no longer restarts every 3 minutes while no Wi-Fi is set: Tasmota does that, and it cut off the contrast levels and any text. The LCD says when it can't join the Wi-Fi. What BOOT kept can be read with the power or backlight off, too |
+| 0.3.0 | the LCD says what it is doing and what to press. Each contrast level stays for 5 seconds, and there is no jump from the palest to the darkest. It shows how to set up the Wi-Fi, and takes the strongest access point at each start (`SetOption56 1`, on a new board) |
 | 0.2.0 | the backlight on GPIO4. The contrast steps are the size they were meant to be: in 0.1.0 they were four times as big, so that everything below about 85 was blank. A contrast kept by 0.1.0 is converted |
 | 0.1.0 | the first one |
 
@@ -89,7 +91,8 @@ sudo apt install gcc g++ nodejs
 uv run --no-project --with pytest pytest firmware/tests
 ```
 
-The web page's script runs in Node, on a page and a board that are made up. No browser has shown it yet.
+The web page's script runs in Node, on a page and a board that are made up. No browser has
+shown it yet, and the board's side of it, `/lcd`, has only been compiled.
 
 This wires the driver to [a simulated LCD](tests/sim_lcd.py), written from Hitachi's data sheet for the
 HD44780U. It works out the text from the changes on the pins, and reports each pulse that is too short
@@ -98,7 +101,7 @@ and each command that comes too soon, for a chip that is as slow as the data she
 The built image, in Espressif's emulator, in about two minutes:
 
 ```
-sudo apt install gdb-multiarch libslirp0
+sudo apt install gdb-multiarch libslirp0 libsdl2-2.0-0 libpixman-1-0
 uv run firmware/tests/emulator.py --qemu path/to/qemu-system-riscv32
 ```
 

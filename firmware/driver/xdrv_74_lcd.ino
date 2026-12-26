@@ -99,7 +99,11 @@ void LcdSettingsLoad(bool erase) {
 
 void LcdSettingsSave(void) {
   if (!Lcd.loaded) { return; }
-  if (Lcd.unsettled && !TasmotaGlobal.restart_flag) { return; }  // Tasmota asks again a second later
+  if (TasmotaGlobal.restart_flag) {
+    if (UI_HAND == Lcd.ui.phase) { LcdSettings.contrast = Lcd.ui.level; }  // no time to see whether it stays
+  } else if (Lcd.unsettled) {
+    return;                                // Tasmota asks again a second later
+  }
   uint32_t crc32 = GetCfgCrc32((uint8_t*)&LcdSettings +4, sizeof(LcdSettings) -4);
   if (crc32 == LcdSettings.crc32) { return; }
   LcdSettings.crc32 = crc32;
@@ -146,14 +150,17 @@ void LcdContrast(uint32_t contrast) {
 void LcdLight(void) {
   if (!Lcd.dimmable) { return; }
   // With "Power" off there is no text to light. While looking for the contrast, there always is
-  uint32_t light = (ui_searching(&Lcd.ui) || (Lcd.power && LcdSettings.light)) ? LcdSettings.brightness : 0;
+  uint32_t light = (ui_in_use(&Lcd.ui) || (Lcd.power && LcdSettings.light)) ? LcdSettings.brightness : 0;
   if (light == Lcd.light) { return; }
   Lcd.light = light;
   LcdPwm(LCD_PIN_LIGHT, lcd_light(light));
 }
 
 void LcdLightBegin(void) {
-  if (TasmotaGlobal.gpio_pin[LCD_PIN_LIGHT]) { return; }
+  if (TasmotaGlobal.gpio_pin[LCD_PIN_LIGHT]) {
+    AddLog(LOG_LEVEL_INFO, PSTR("LCD: No backlight control, as GPIO%d has another job"), LCD_PIN_LIGHT);
+    return;
+  }
   analogAttach(LCD_PIN_LIGHT, true);       // the other way up: low is on. So it starts out off
   analogWriteFreqRange(LCD_LIGHT_HZ, 1023, LCD_PIN_LIGHT);
   // This pin starts out set for 10 mA, and a backlight takes about 20. At its strongest it sinks 28 mA
@@ -218,8 +225,15 @@ bool LcdPressed(void) {                    // BOOT, once for each press
 }
 
 int LcdNetwork(void) {
-  if (WifiIsInManagerMode()) { return NET_SETUP; }
-  if (!strlen(SettingsText(SET_STASSID1)) && !strlen(SettingsText(SET_STASSID2))) { return NET_NONE; }
+  bool known = strlen(SettingsText(SET_STASSID1)) || strlen(SettingsText(SET_STASSID2));
+  if (WifiIsInManagerMode()) {
+    // After 3 minutes Tasmota restarts, and does so for ever. That would cut off whatever the LCD shows, so
+    // the time starts over here for as long as there is no network to go to
+    if (!known) { WifiConfigCounter(); }
+    return NET_SETUP;
+  }
+  if (!Settings->flag4.network_wifi) { return NET_OFF; }
+  if (!known) { return NET_NONE; }
   return WifiHasIPv4() ? NET_CONNECTED : NET_CONNECTING;
 }
 
@@ -232,7 +246,7 @@ void LcdShow(void) {
     AddLog(LOG_LEVEL_INFO, PSTR("LCD: Contrast %d saved"), LcdSettings.contrast);
   }
 
-  ui_in_t in = { .now = millis(), .net = LcdNetwork(), .ssid = "", .ip = "", .version = LCD_VERSION };
+  ui_in_t in = { .now = millis(), .uptime = TasmotaGlobal.uptime, .net = LcdNetwork(), .ssid = "", .ip = "", .version = LCD_VERSION };
   String ip;
   if (NET_SETUP == in.net) {
     in.ssid = TasmotaGlobal.hostname;
@@ -243,7 +257,7 @@ void LcdShow(void) {
   }
   in.ip = ip.c_str();
   ui_page(&Lcd.ui, &in, Lcd.next);
-  lcd_show(&Lcd.lcd, Lcd.next, Lcd.power || ui_searching(&Lcd.ui));
+  lcd_show(&Lcd.lcd, Lcd.next, Lcd.power || ui_in_use(&Lcd.ui));
   LcdLight();
   if (TimeReached(Lcd.repair_ms)) {
     Lcd.repair_ms = millis() + LCD_REPAIR_MS;
@@ -420,7 +434,7 @@ bool Xdrv74(uint32_t function) {
       }
       break;
     case FUNC_WEB_ADD_MAIN_BUTTON:
-      if (Lcd.ready) { WSContentSendRaw_P(HTTP_LCD_PAGE); }
+      if (Lcd.ready && HTTP_ADMIN == Web.state) { WSContentSendRaw_P(HTTP_LCD_PAGE); }  // not with WebServer 1
       break;
     case FUNC_WEB_ADD_HANDLER:
       if (Lcd.ready) { WebServer_on("/lcd", LcdWeb); }

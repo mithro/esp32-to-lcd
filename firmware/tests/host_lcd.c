@@ -48,10 +48,12 @@ void host_ui_sweep(int on, uint32_t now) { ui_phase(&ui, on ? UI_EXPLAIN : UI_NO
 void host_ui_text(const char *t) { memset(ui.text, ' ', sizeof(ui.text)); lcd_print(ui.text, 0, 0, t); ui.user = true; }
 int host_ui_tick(uint32_t now) {       /* returns the contrast. The page is then ready for host_show */
   in.now = now;
+  in.uptime = now / 1000;
   ui_run(&ui, now);
   ui_page(&ui, &in, page);
   return ui.level;
 }
 int host_ui_saved(void) { int v = ui.save ? ui.chosen : -1; ui.save = false; return v; }
+int host_ui_in_use(void) { return ui_in_use(&ui); }
 const char *host_ui_state(void) { return ui_state(&ui, in.net); }
 int host_from_010(int contrast) { return ui_from_010(contrast); }

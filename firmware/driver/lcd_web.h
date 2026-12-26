@@ -3,7 +3,8 @@
  *
  * Part of https://github.com/mithro/esp32-to-lcd. It holds no values: the script asks for them at
  * "lcd", every 2 seconds, and sends there what is changed. One request at a time, always with the
- * newest value, so a slider can be moved as fast as one likes. */
+ * newest value, so a slider can be moved as fast as one likes. An answer says nothing about what has
+ * been moved since its request went out. */
 #ifndef LCD_WEB_H
 #define LCD_WEB_H
 
@@ -14,17 +15,18 @@ const char HTTP_LCD_PAGE[] PROGMEM = R"html(
 <label for='lcd-b'>Backlight brightness: <b id='lcd-bv'></b></label>
 <input id='lcd-b' type='range' min='1' max='100' oninput='lcdSet("b",this.value)'>
 <p><label><input id='lcd-l' type='checkbox' onchange='lcdSet("l",this.checked?1:0)'>Backlight on</label></p>
-<label for='lcd-t1'>Text on the LCD</label>
+<form onsubmit='lcdText();return false'>
+<label for='lcd-t1'>Text on the LCD. Leave both empty for its own screens</label>
 <input id='lcd-t1' maxlength='16' placeholder='Line 1'>
 <input id='lcd-t2' maxlength='16' placeholder='Line 2'>
-<p><button type='button' onclick='lcdText()'>Show text</button></p>
+<p><button>Show text</button></p>
+</form>
 <p id='lcd-now'></p>
 </fieldset>
 <script>
-var lcdNew={},lcdAt={},lcdBusy=0,lcdTimer;
+var lcdNew={},lcdBusy=0,lcdTimer;
 function lcdId(i){return document.getElementById('lcd-'+i);}
 function lcdSet(k,v){
-  lcdAt[k]=Date.now();
   lcdNew[k]=v;
   if(k!='l'){lcdId(k+'v').textContent=v+'%';}
   lcdAsk();
@@ -35,7 +37,7 @@ function lcdText(){
   lcdAsk();
 }
 function lcdPut(k,v){
-  if(Date.now()-(lcdAt[k]||0)<3000){return;}
+  if(k in lcdNew){return;}
   if(k=='l'){lcdId(k).checked=!!v;return;}
   lcdId(k).value=v;
   lcdId(k+'v').textContent=v+'%';
@@ -44,9 +46,10 @@ function lcdAsk(){
   if(lcdBusy){return;}
   lcdBusy=1;
   clearTimeout(lcdTimer);
-  var sent=lcdNew,wait=2000;
+  var sent=lcdNew,wait=2000,stop=new AbortController();
+  var late=setTimeout(function(){stop.abort();},5000);
   lcdNew={};
-  fetch('lcd?'+new URLSearchParams(sent)).then(function(r){
+  fetch('lcd?'+new URLSearchParams(sent),{signal:stop.signal}).then(function(r){
     if(!r.ok){throw r.status;}
     return r.json();
   }).then(function(j){
@@ -60,6 +63,7 @@ function lcdAsk(){
     lcdNew=Object.assign(sent,lcdNew);
     lcdId('now').textContent='No answer from the board. Trying again.';
   }).then(function(){
+    clearTimeout(late);
     lcdBusy=0;
     lcdTimer=setTimeout(lcdAsk,wait);
   });
