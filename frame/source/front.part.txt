@@ -1,0 +1,87 @@
+partdown 3
+part "Front frame" {
+  material "PLA"
+  color "#e8e2d4"
+  made by print(walls: 3, infill: 20)
+  or made by print(process: "SLS"), material "PA12"
+
+  use lcd = part("lcd.part")
+  use esp = part("esp32.part")
+
+  param wall = 2 mm in 1.6..4 mm "Side wall thickness"
+  param face = 2 mm in 1.2..4 mm "Front face thickness"
+  param back_t = 2 mm in 1.2..4 mm "Back cover thickness"
+  param gap = 0.5 mm in 0.2..1 mm "Gap around the LCD board"
+  param window_gap = 0.4 mm in 0.2..1.5 mm "Gap around the metal bezel"
+  param proud = 0 mm in -1..2 mm "Bezel sticks out of the front by"
+  param corner = 5 mm in 3..12 mm "Outer corner radius"
+  param boss_d = 6.4 mm in 5..9 mm "Screw post diameter"
+  param pilot_d = 2.6 mm in 2..4 mm "Hole the M3 screws cut into"
+  param nose_gap = 0.25 mm in 0.1..0.6 mm "Gap around the USB socket"
+
+  // Depths, all measured back from the front face at z = 0
+  let board_z = lcd.bezel_out - proud
+  let inner_depth = board_z + max(lcd.back_plane, lcd.pcb_t + lcd.back_parts + 1 mm + esp.under + esp.pcb_t + esp.usb_t)
+  let depth = inner_depth + back_t
+  let half_w = lcd.pcb_w / 2 + gap + wall
+  let half_h = max(lcd.pcb_h / 2 + gap, esp.reach + 0.8 mm) + wall
+  // Tucks the round posts into the rounded corners
+  let inset = corner - max(0 mm, corner - 1.6 mm - boss_d / 2) * 0.7071
+  let screw_x = -(half_w - inset)
+  let screw_y = half_h - inset
+  let hook_w = 9 mm
+  let hook_y = half_h - corner - 0.5 mm - hook_w / 2
+  let plug_recess = max(0.01 mm, wall - esp.usb_out + 0.3 mm)
+  // Underside of the ESP32 board
+  let esp_z = -(inner_depth - esp.under)
+  let nose_top = esp_z + esp.pcb_t + esp.usb_t
+
+  // The box, solid at first
+  sketch outline_plan on xy { outline = rect(2 * half_w, 2 * half_h, corner: corner) }
+  box = extrude(outline_plan, inner_depth, down: true)
+  // A soft edge around the front, printable face down
+  front_edge = chamfer(edges(box.top, box.sides), 1.2 mm)
+
+  // The hollow behind the face
+  sketch hollow_plan on box.bottom { hollow = rect(2 * (half_w - wall), 2 * (half_h - wall), corner: corner - wall) }
+  hollow = cut(hollow_plan, depth: inner_depth - face)
+
+  // The window that the metal bezel sits in
+  sketch window_plan on xy { window = rect(lcd.bezel_w + 2 * window_gap, lcd.bezel_h + 2 * window_gap, center: [0, -lcd.bezel_down], corner: 1 mm) }
+  window = cut(window_plan)
+  window_edge = chamfer(edges(box.top, window, convex), 0.8 mm)
+
+  // Four posts with pins that hold the LCD board by its own holes
+  let lcd_holes = grid(center: [0, 0], count: [2, 2], step: [lcd.hole_x, lcd.hole_y])
+  sketch post_plan on xy(-face + 0.01 mm) { posts = repeat(circle(d: 4.8 mm), at: lcd_holes) }
+  posts = extrude(post_plan, board_z - face + 0.01 mm, down: true)
+  sketch pin_plan on xy(-face) { pins = repeat(circle(d: lcd.hole_d - 0.45 mm), at: lcd_holes) }
+  pins = extrude(pin_plan, board_z - face + lcd.pcb_t - 0.2 mm, down: true)
+  pin_tips = chamfer(edges(pins.end), 0.4 mm)
+
+  // Two posts for the screws, on the side away from the USB socket
+  sketch boss_plan on xy(-face + 0.01 mm) {
+    both = repeat(circle(d: boss_d), at: [[screw_x, screw_y], [screw_x, -screw_y]])
+  }
+  bosses = extrude(boss_plan, inner_depth - face + 0.01 mm, down: true)
+  sketch pilot_plan on xy(-(inner_depth - 9 mm)) { pilots = repeat(circle(d: pilot_d), at: [[screw_x, screw_y], [screw_x, -screw_y]]) }
+  screw_holes = cut(pilot_plan, depth: 9 mm)
+
+  // Grooves for the hooks of the back cover, on the USB side
+  sketch groove_plan on xy(-(inner_depth - 2.7 mm)) {
+    one = rect(1.7 mm, hook_w + 1 mm, center: [half_w - wall + 0.85 mm - 1 mm, hook_y])
+    both = one + mirror(one, across: x)
+  }
+  grooves = cut(groove_plan, depth: 1.7 mm)
+
+  // Opening for the USB socket, open to the back so that the cover closes it
+  sketch nose_plan on xy(nose_top + nose_gap) { nose = rect(wall + 2 mm, esp.usb_w + 2 * nose_gap, center: [half_w - wall / 2, 0]) }
+  usb_opening = cut(nose_plan, depth: 20 mm)
+  // Shallow recess outside it, so the cable's plug can go fully in
+  sketch relief_plan on xy(nose_top - esp.usb_t / 2 + 3.7 mm) { relief = rect(2 * plug_recess, 13.4 mm, center: [half_w, 0]) }
+  plug_relief = cut(relief_plan, depth: 20 mm)
+
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame lcd_seat = place(origin: [0, 0, -board_z], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(box.top, at: [0, half_h - 8 mm])
+}

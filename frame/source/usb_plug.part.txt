@@ -1,0 +1,17 @@
+partdown 3
+part "USB-C cable plug" {
+  bought
+  material "PVC" (density: 1300 kg/m3)
+  color "#3c4a5a"
+  param over_w = 12.35 mm in 10..14 mm "Plug body width"
+  param over_t = 6.5 mm in 5..8 mm "Plug body thickness"
+  // z = 0 is where the plug body meets the socket
+  sketch grip_plan on xy { grip = rect(over_w, over_t, corner: 2.5 mm) }
+  grip = extrude(grip_plan, 22 mm)
+  sketch tip_plan on xy { tip = rect(8.2 mm, 2.4 mm, corner: 1.1 mm) }
+  tip = extrude(tip_plan, 5.2 mm, down: true)
+  color tip "#c4c8cc"
+  sketch cable_plan on grip.top { cable = circle(d: 3.6 mm) }
+  cable = extrude(cable_plan, 14 mm)
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

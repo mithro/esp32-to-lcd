@@ -1,0 +1,3 @@
+{"v":1,"createdOnFiles":{"v":1,"at":"2026-12-27T04:30:00Z"},"title":"LCD 1602A frame with ESP32-C3","units":"metric","couldInjure":false,"hideNote":true,"risks":[],"suggest":[
+ {"title":"Build it","about":"Print two parts, then assemble"},
+ {"title":"Try it","about":"See the frame on a desk"}]}
