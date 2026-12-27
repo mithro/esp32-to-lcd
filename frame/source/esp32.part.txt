@@ -1,0 +1,66 @@
+partdown 3
+part "ESP32-C3 SuperMini" {
+  bought
+  material "FR4" (density: 1850 kg/m3)
+  color "#2b3036"
+
+  param pcb_w = 18 mm in 17..19 mm "ESP32 board width"
+  param pcb_l = 22.5 mm in 21..25 mm "ESP32 board length"
+  param pcb_t = 1 mm in 0.8..1.8 mm "ESP32 board thickness"
+  param usb_out = 1.5 mm in 0..3 mm "USB socket past the board's edge"
+  param usb_w = 9 mm in 8.5..10 mm "USB socket width"
+  param usb_t = 3.25 mm in 3..3.6 mm "USB socket height above the board"
+  // 2.8 leaves room for untrimmed pin tails
+  param under = 2.8 mm in 1..5 mm "Room under the ESP32 for pin tails"
+  param row = 15.24 mm in 15..16 mm "Pin rows, centre to centre"
+  param first_pin = 1.52 mm in 1..3 mm "First pin to the USB end"
+  param plug_len = 14 mm in 11..16 mm "Length of the plugs on the ESP32 pins"
+  param wire_bend = 5 mm in 3..10 mm "Room for the wires to bend past the plugs"
+
+  // Board: origin at the middle of the USB edge, on the underside. Chips face +Z.
+  sketch board_plan on xy { outline = rect(pcb_l, pcb_w, center: [pcb_l / 2, 0], corner: 0.5 mm) }
+  board = extrude(board_plan, pcb_t)
+
+  sketch usb_plan on yz(-usb_out) { shell = rect(usb_w, usb_t, center: [0, pcb_t + usb_t / 2], corner: 1.2 mm) }
+  usb = extrude(usb_plan, 7.35 mm)
+  sketch mouth_plan on yz(-usb_out + 5.5 mm) { mouth = rect(usb_w - 0.7 mm, usb_t - 0.7 mm, center: [0, pcb_t + usb_t / 2], corner: 1 mm) }
+  mouth = cut(mouth_plan, depth: 5.6 mm)
+  color usb "#c4c8cc"
+
+  // rough: buttons, chip and antenna as plain blocks
+  sketch button_plan on xy(pcb_t) { buttons = repeat(rect(3 mm, 4 mm), at: [[8.6 mm, 3 mm], [8.6 mm, -3 mm]]) }
+  buttons = extrude(button_plan, 2 mm)
+  color buttons "#e6e6e6"
+  sketch chip_plan on xy(pcb_t) { chip = rect(5 mm, 5 mm, center: [14.2 mm, 0], turn: 45 deg) }
+  chip = extrude(chip_plan, 0.9 mm)
+  sketch antenna_plan on xy(pcb_t) { antenna = rect(2 mm, 7 mm, center: [pcb_l - 1.6 mm, 0]) }
+  antenna = extrude(antenna_plan, 1.2 mm)
+  color antenna "#d9534f"
+
+  // Right angle headers: 1.5 from the hole to the body, a 2.54 body, then 6 of pin
+  let body_x = first_pin + 3.5 * 2.54 mm
+  sketch header_plan on xy(pcb_t) {
+    body = rect(8 * 2.54 mm, 2.54 mm, center: [body_x, row / 2 + 1.5 mm + 1.27 mm])
+    both = body + mirror(body, across: x)
+  }
+  headers = extrude(header_plan, 2.54 mm)
+  color headers "#17191c"
+  sketch elbow_plan on xy(-(under - 0.3 mm)) {
+    one = repeat(rect(0.64 mm, 0.64 mm), at: row(from: [first_pin, row / 2], to: [first_pin + 7 * 2.54 mm, row / 2], count: 8))
+    both = one + mirror(one, across: x)
+  }
+  tails = extrude(elbow_plan, under - 0.3 mm + pcb_t + 1.59 mm)
+  sketch arm_plan on xy(pcb_t + 0.95 mm) {
+    arm = repeat(rect(0.64 mm, 3.8 mm), at: row(from: [first_pin, row / 2 + 1.6 mm], to: [first_pin + 7 * 2.54 mm, row / 2 + 1.6 mm], count: 8))
+    both = arm + mirror(arm, across: x)
+  }
+  arms = extrude(arm_plan, 0.64 mm)
+  color tails "#d8b450"
+  color arms "#d8b450"
+
+  let plug_start = row / 2 + 1.5 mm + 2.54 mm
+  let plug_end = plug_start + plug_len
+  let reach = plug_end + wire_bend
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame socket = place(origin: [-usb_out, 0, pcb_t + usb_t / 2], z: [-1, 0, 0], x: [0, 1, 0])
+}

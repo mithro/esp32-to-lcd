@@ -1,0 +1,17 @@
+partdown 3
+part "Plugs and wires on the LCD" {
+  bought
+  material "PVC" (density: 1300 kg/m3)
+  color "#c9cdd4"
+  use lcd = part("lcd.part")
+  let top = -lcd.pcb_t - 2.5 mm
+  let mid = [-lcd.pcb_w / 2 + lcd.pin1_x + 7.5 * 2.54 mm, lcd.pcb_h / 2 - lcd.pin_y]
+  // 16 single plugs side by side
+  sketch plug_plan on xy(top) { plugs = rect(16 * 2.54 mm, 2.54 mm, center: mid) }
+  plugs = extrude(plug_plan, lcd.plug_len, down: true)
+  // The space the wires need to bend
+  sketch wire_plan on xy(top - lcd.plug_len) { wires = rect(39.6 mm, 1.6 mm, center: mid) }
+  wires = extrude(wire_plan, lcd.wire_bend - 0.1 mm, down: true)
+  color wires "#e07a3f"
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

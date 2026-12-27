@@ -1,0 +1,17 @@
+partdown 3
+part "Plugs and wires on the ESP32" {
+  bought
+  material "PVC" (density: 1300 kg/m3)
+  color "#c9cdd4"
+  use esp = part("esp32.part")
+  param side: ratio = 1 in -1..1 "Which row"
+  let mid_x = esp.first_pin + 3.5 * 2.54 mm
+  let plug_mid = side * (esp.plug_start + esp.plug_len / 2)
+  let wire_mid = side * (esp.plug_end + esp.wire_bend / 2 - 0.1 mm)
+  sketch plug_plan on xy(esp.pcb_t) { plugs = rect(8 * 2.54 mm, esp.plug_len, center: [mid_x, plug_mid]) }
+  plugs = extrude(plug_plan, 2.54 mm)
+  sketch wire_plan on xy(esp.pcb_t + 0.5 mm) { wires = rect(19.3 mm, esp.wire_bend, center: [mid_x, wire_mid]) }
+  wires = extrude(wire_plan, 1.5 mm)
+  color wires "#e07a3f"
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

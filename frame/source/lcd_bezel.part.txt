@@ -1,0 +1,13 @@
+partdown 3
+part "LCD metal bezel" {
+  bought
+  material "1018 steel"
+  color "#2a2c31"
+  use lcd = part("lcd.part")
+  // rough: a hollow can; the glass fills its window
+  sketch can_plan on xy { can = rect(lcd.bezel_w, lcd.bezel_h, center: [0, -lcd.bezel_down], corner: 0.8 mm) }
+  can = extrude(can_plan, lcd.bezel_out)
+  sketch glass_plan on can.top { glass = rect(64.5 mm, 16 mm, center: [0, -lcd.bezel_down]) }
+  opening = cut(glass_plan, depth: 2 mm)
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

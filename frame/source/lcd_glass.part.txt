@@ -1,0 +1,10 @@
+partdown 3
+part "LCD glass" {
+  bought
+  material "Glass" (density: 2500 kg/m3)
+  color "#3558d6"
+  use lcd = part("lcd.part")
+  sketch glass_plan on xy(lcd.bezel_out - 2 mm) { glass = rect(64.4 mm, 15.9 mm, center: [0, -lcd.bezel_down]) }
+  glass = extrude(glass_plan, 1.5 mm)
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

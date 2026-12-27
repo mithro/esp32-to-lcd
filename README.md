@@ -143,6 +143,7 @@ Both are kept over a restart and a power cut. It starts out on, at 100.
 | [docs/screens.md](docs/screens.md) | every screen, and what it means |
 | [firmware/](firmware/README.md) | the driver, settings and patches for Tasmota, build, flash and tests |
 | [config/example.txt](config/example.txt) | settings with placeholders |
+| [frame/](frame/README.md) | a 3D printable frame for the LCD and the SuperMini, not yet printed |
 | [scripts/draw_wiring.py](scripts/draw_wiring.py) | draws the diagram: `uv run scripts/draw_wiring.py` |
 
 ## Licence

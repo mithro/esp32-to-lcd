@@ -1,0 +1,43 @@
+partdown 3
+part "1602A LCD module" {
+  bought
+  material "FR4" (density: 1850 kg/m3)
+  color "#2f7d4f"
+
+  param pcb_w = 80 mm in 78..84 mm "LCD board width"
+  param pcb_h = 36 mm in 34..40 mm "LCD board height"
+  param pcb_t = 1.6 mm in 1..2 mm "LCD board thickness"
+  param hole_x = 75 mm in 70..80 mm "LCD holes, centre to centre across"
+  param hole_y = 31 mm in 28..36 mm "LCD holes, centre to centre up"
+  param hole_d = 3 mm in 2..3.5 mm "LCD hole diameter"
+  param bezel_w = 71.2 mm in 68..74 mm "Metal bezel width"
+  param bezel_h = 25.2 mm in 23..27 mm "Metal bezel height"
+  param bezel_out = 7.1 mm in 5..10 mm "Bezel front to board front"
+  // why: measured on the owner's photo of the back; the datasheet drawing has it centred
+  param bezel_down = 0.7 mm in -1..2 mm "Bezel centre below board centre"
+  param back_parts = 4.5 mm in 2..6 mm "Tallest part on the back, without the pins"
+  param pin1_x = 8 mm in 6..10 mm "Pin 1 to the board's left edge"
+  param pin_y = 2.5 mm in 1.5..3.5 mm "Pin row to the board's top edge"
+  param plug_len = 14 mm in 11..16 mm "Length of the plugs on the LCD pins"
+  param wire_bend = 4.5 mm in 3..10 mm "Room for the wires to bend behind the plugs"
+
+  // The board, with its front at z = 0. It faces +Z.
+  sketch board_plan on xy {
+    board = rect(pcb_w, pcb_h)
+    holes = repeat(circle(d: hole_d), at: grid(center: [0, 0], count: [2, 2], step: [hole_x, hole_y]))
+    outline = board - holes
+  }
+  board = extrude(board_plan, pcb_t, down: true)
+
+  // rough: chips and bent bezel tabs on the back, drawn as one low block
+  sketch back_plan on xy(-pcb_t) { lump = rect(66 mm, 24 mm) }
+  back_lump = extrude(back_plan, back_parts, down: true)
+
+  // Straight header on the back, as on the owner's photo
+  let pin1 = [-pcb_w / 2 + pin1_x, pcb_h / 2 - pin_y]
+  sketch header_plan on xy(-pcb_t) { strip = rect(16 * 2.54 mm, 2.5 mm, center: [-pcb_w / 2 + pin1_x + 7.5 * 2.54 mm, pcb_h / 2 - pin_y]) }
+  header = extrude(header_plan, 2.5 mm, down: true)
+
+  let back_plane = pcb_t + 2.5 mm + plug_len + wire_bend
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
