@@ -56,7 +56,7 @@ part "Front frame" {
   sketch post_plan on xy(-face + 0.01 mm) { posts = repeat(circle(d: 4.8 mm), at: lcd_holes) }
   posts = extrude(post_plan, board_z - face + 0.01 mm, down: true)
   sketch pin_plan on xy(-face) { pins = repeat(circle(d: lcd.hole_d - 0.45 mm), at: lcd_holes) }
-  pins = extrude(pin_plan, board_z - face + lcd.pcb_t - 0.2 mm, down: true)
+  pins = extrude(pin_plan, board_z - face + lcd.pcb_t - 0.4 mm, down: true)
   pin_tips = chamfer(edges(pins.end), 0.4 mm)
 
   // Two posts for the screws, on the side away from the USB socket

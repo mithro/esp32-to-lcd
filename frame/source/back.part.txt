@@ -31,9 +31,9 @@ part "Back cover" {
   }
   rim = extrude(rim_plan, 2.2 mm)
 
-  // Two hooks on the USB side. They go in first, then the cover swings shut.
+  // Two hooks on the USB side. They go into the grooves as the cover slides that way.
   sketch hook_plan on xz(-(front.hook_y - front.hook_w / 2)) {
-    hook = polygon([[in_w - fit - 1.6 mm, z0 - 0.01 mm], [in_w - fit, z0 - 0.01 mm], [in_w - fit, z0 + 0.85 mm], [in_w + 0.6 mm, z0 + 1.55 mm], [in_w + 0.6 mm, z0 + 2.35 mm], [in_w - fit - 1.6 mm, z0 + 2.35 mm]])
+    hook = polygon([[in_w - fit - 1.6 mm, z0 - 0.01 mm], [in_w - fit, z0 - 0.01 mm], [in_w - fit, z0 + 0.85 mm], [in_w + 0.5 mm, z0 + 1.45 mm], [in_w + 0.5 mm, z0 + 2.35 mm], [in_w - fit - 1.6 mm, z0 + 2.35 mm]])
   }
   hook = extrude(hook_plan, front.hook_w, down: true)
   other_hook = mirror(hook, across: xz)
@@ -43,11 +43,13 @@ part "Back cover" {
   let near_x = lcd.hole_x / 2
   let far_x = 13 mm
   let pillar_at = [[-near_x, lcd.hole_y / 2], [-near_x, -lcd.hole_y / 2], [far_x, lcd.hole_y / 2], [far_x, -lcd.hole_y / 2]]
-  sketch pillar_plan on xy(z0 - 0.01 mm) { pillars = repeat(circle(d: 4.6 mm), at: pillar_at) }
+  sketch pillar_plan on xy(z0 - 0.01 mm) {
+    round = repeat(circle(d: 4.6 mm), at: pillar_at)
+    // Cut flat on the left, clear of the wall as the cover slides
+    keep = rect(100 mm, 60 mm, center: [50 mm - near_x - 1.4 mm, 0])
+    pillars = round & keep
+  }
   pillars = extrude(pillar_plan, pillar_len + 0.01 mm)
-  // Hollow tips clear the pins
-  sketch tip_plan on xy(z0 + pillar_len) { tips = repeat(circle(d: lcd.hole_d - 0.1 mm), at: [[-near_x, lcd.hole_y / 2], [-near_x, -lcd.hole_y / 2]]) }
-  tips = cut(tip_plan, depth: 1 mm)
   pillar_feet = fillet(edges(plate.start, pillars, concave), 0.5 mm)
 
   // Bed for the ESP32: a block between the two rows of pin tails
@@ -55,11 +57,12 @@ part "Back cover" {
   sketch bed_plan on xy(z0 - 0.01 mm) { bed = rect(18.5 mm, 10.4 mm, center: [usb_x - 11.25 mm, 0], corner: 1 mm) }
   bed = extrude(bed_plan, esp.under + 0.01 mm)
 
-  // Two corner catches at the antenna end. The board slides under them from the USB side.
+  // Two corner catches at the antenna end, sloped at 45 degrees to print without supports.
+  // That end tucks under them, then the USB end drops in.
   let end_x = usb_x - esp.pcb_l - 0.25 mm
-  let catch_z = z0 + esp.under + esp.pcb_t + 0.3 mm
+  let catch_z = z0 + esp.under + esp.pcb_t + 0.05 mm
   sketch catch_plan on xz(-5.2 mm) {
-    catch = polygon([[end_x, z0 - 0.01 mm], [end_x, catch_z], [end_x + 1.4 mm, catch_z + 0.5 mm], [end_x + 1.4 mm, catch_z + 1.4 mm], [end_x - 1.8 mm, catch_z + 1.4 mm], [end_x - 1.8 mm, z0 - 0.01 mm]])
+    catch = polygon([[end_x, z0 - 0.01 mm], [end_x, catch_z], [end_x + 1.2 mm, catch_z + 1.2 mm], [end_x + 1.2 mm, catch_z + 1.9 mm], [end_x - 1.8 mm, catch_z + 1.9 mm], [end_x - 1.8 mm, z0 - 0.01 mm]])
   }
   catch = extrude(catch_plan, 3.2 mm, down: true)
   other_catch = mirror(catch, across: xz)
