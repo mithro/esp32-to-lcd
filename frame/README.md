@@ -20,7 +20,7 @@ made for **wires soldered to both boards**: plugs on the pins don't fit. Designe
 | Around the metal bezel | 8.6 at the top, 7.2 at the bottom, 6.9 at the sides |
 | USB-C | on the right, seen from the front |
 | Screws | 2 countersunk M3 x 8, one in the top edge and one in the bottom edge. Hooks hold the USB side |
-| On a wall | 2 keyholes, 36 apart |
+| On a wall | 2 keyholes, 36 apart. Their middle is 9 left of the frame's, seen from the front |
 
 For single plugs on the pins, the version before this one is 66.9 high and 31.7 deep. It is in this folder at commit `6f3e0ce`.
 
@@ -34,9 +34,9 @@ Most important first. The names are the sizes in `source/`.
 3. **The LCD's four holes:** 3.0 across assumed, from the same photo. The pins are 2.55. `hole_d` in `lcd.part.txt`.
 4. **ESP32 board thickness, and how far the USB socket sticks out:** 1.0 and 1.5 assumed. `pcb_t` and `usb_out` in
    `esp32.part.txt`.
-5. **The tallest part on the LCD's back, without its pins:** 4.5 assumed. Each 1 less makes the frame 1 thinner, down to 2.
+5. **The tallest part on the LCD's back, without its pins:** 4.5 assumed. Each 1 less makes the frame 1 thinner, down to 2 with pins of 6, or 4 with pins of 8.
    `back_parts` in `lcd.part.txt`.
-6. **The LCD's pins:** 2.5 of plastic strip and 6 of pin assumed, with 1.5 behind them for the wires. Up to 8 of pin fits. `pin_len` in
+6. **The LCD's pins:** 2.5 of plastic strip and 6 of pin assumed, with 1.5 behind them for the wires. Up to 8 of pin fits as it is. `pin_len` in
    `lcd.part.txt`.
 
 This repository has nothing that rebuilds the parts from `source/`. The text is made for Claude's 3D Builds, so give it to Claude
@@ -63,7 +63,7 @@ face down, the back cover outside down.
 
 ## Putting it together
 
-1. Unplug USB. Solder the wires, about 80 long, so that the cover can lie beside the frame. [The wiring](../docs/wiring.md) says which goes
+1. Unplug USB. Solder the wires, about 120 long, so that the cover can lie beside the frame. [The wiring](../docs/wiring.md) says which goes
    where. Put heat-shrink or tape over each joint and over the 1k resistor and the 10 µF capacitor.
 2. Try it all once before closing it.
 3. Set the LCD on the four pins in the front frame.
