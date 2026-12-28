@@ -10,13 +10,13 @@ part "Front frame" {
 
   param wall = 2 mm in 1.6..4 mm "Side wall thickness"
   param face = 2 mm in 1.2..4 mm "Front face thickness"
-  param back_t = 2 mm in 1.2..4 mm "Back cover thickness"
+  param back_t = 1.6 mm in 1.6..4 mm "Back cover thickness"
   param gap = 0.5 mm in 0.2..1 mm "Gap around the LCD board"
   param window_gap = 0.4 mm in 0.2..1.5 mm "Gap around the metal bezel"
   param proud = 0 mm in -1..2 mm "Bezel sticks out of the front by"
-  param corner = 5 mm in 3..12 mm "Outer corner radius"
-  param boss_d = 6.4 mm in 5..9 mm "Screw post diameter"
-  param pilot_d = 2.6 mm in 2..4 mm "Hole the M3 screws cut into"
+  param corner = 3 mm in 2..5 mm "Outer corner radius"
+  param screw_clear = 3.4 mm in 2.4..4 mm "Screw clearance hole"
+  param screw_head = 6 mm in 4..7 mm "Countersunk head diameter"
   param nose_gap = 0.25 mm in 0.1..0.6 mm "Gap around the USB socket"
 
   // Depths, all measured back from the front face at z = 0
@@ -24,13 +24,12 @@ part "Front frame" {
   let inner_depth = board_z + max(lcd.back_plane, lcd.pcb_t + lcd.back_parts + 1 mm + esp.under + esp.pcb_t + esp.usb_t)
   let depth = inner_depth + back_t
   let half_w = lcd.pcb_w / 2 + gap + wall
-  let half_h = max(lcd.pcb_h / 2 + gap, esp.reach + 0.8 mm) + wall
-  // Tucks the round posts into the rounded corners
-  let inset = corner - max(0 mm, corner - 1.6 mm - boss_d / 2) * 0.7071
-  let screw_x = -(half_w - inset)
-  let screw_y = half_h - inset
-  let hook_w = 9 mm
-  let hook_y = half_h - corner - 0.5 mm - hook_w / 2
+  let half_h = max(lcd.pcb_h / 2 + gap, esp.reach + 0.5 mm) + wall
+  // One screw through the top edge and one through the bottom edge, into blocks on the cover
+  let screw_x = -(lcd.hole_x / 2 - 1 mm)
+  let screw_z = -(inner_depth - 4.5 mm)
+  let hook_w = 7 mm
+  let hook_y = half_h - wall - 1.3 mm - hook_w / 2
   let plug_recess = max(0.01 mm, wall - esp.usb_out + 0.3 mm)
   // Underside of the ESP32 board
   let esp_z = -(inner_depth - esp.under)
@@ -43,7 +42,7 @@ part "Front frame" {
   front_edge = chamfer(edges(box.top, box.sides), 1.2 mm)
 
   // The hollow behind the face
-  sketch hollow_plan on box.bottom { hollow = rect(2 * (half_w - wall), 2 * (half_h - wall), corner: corner - wall) }
+  sketch hollow_plan on box.bottom { hollow = rect(2 * (half_w - wall), 2 * (half_h - wall), corner: max(0.5 mm, corner - wall)) }
   hollow = cut(hollow_plan, depth: inner_depth - face)
 
   // The window that the metal bezel sits in
@@ -59,13 +58,10 @@ part "Front frame" {
   pins = extrude(pin_plan, board_z - face + lcd.pcb_t - 0.4 mm, down: true)
   pin_tips = chamfer(edges(pins.end), 0.4 mm)
 
-  // Two posts for the screws, on the side away from the USB socket
-  sketch boss_plan on xy(-face + 0.01 mm) {
-    both = repeat(circle(d: boss_d), at: [[screw_x, screw_y], [screw_x, -screw_y]])
-  }
-  bosses = extrude(boss_plan, inner_depth - face + 0.01 mm, down: true)
-  sketch pilot_plan on xy(-(inner_depth - 9 mm)) { pilots = repeat(circle(d: pilot_d), at: [[screw_x, screw_y], [screw_x, -screw_y]]) }
-  screw_holes = cut(pilot_plan, depth: 9 mm)
+  // The two screw holes, countersunk from outside
+  sketch screw_plan on xz { hole = circle(d: screw_clear, center: [screw_x, screw_z]) }
+  screw_holes = cut(screw_plan)
+  screw_seats = chamfer(edges(box.sides, screw_holes), (screw_head + 0.4 mm - screw_clear) / 2)
 
   // Grooves for the hooks of the back cover, on the USB side
   sketch groove_plan on xy(-(inner_depth - 2.7 mm)) {
@@ -83,5 +79,5 @@ part "Front frame" {
 
   frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame lcd_seat = place(origin: [0, 0, -board_z], z: [0, 0, 1], x: [1, 0, 0])
-  frame print_bed = place(box.top, at: [0, half_h - 8 mm])
+  frame print_bed = place(box.top, at: [0, half_h - 4 mm])
 }

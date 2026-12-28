@@ -11,8 +11,7 @@ part "Back cover" {
 
   param fit = 0.25 mm in 0.1..0.5 mm "Gap between cover and frame"
   param squeeze = 0.2 mm in 0..0.6 mm "Pillars press the LCD board by"
-  param screw_head = 6 mm in 4..8 mm "Countersunk head diameter"
-  param screw_clear = 3.4 mm in 2.4..5 mm "Screw clearance hole"
+  param pilot_d = 2.6 mm in 2..3 mm "Hole the M3 screws cut into"
   param hang_x = 18 mm in 12..18 mm "Half the distance between wall screws"
 
   let in_w = front.half_w - front.wall
@@ -78,11 +77,17 @@ part "Back cover" {
   sketch tongue_plan on xy(z0 - 0.01 mm) { tongue = rect(tongue_t, esp.usb_w - 0.1 mm, center: [in_w + tongue_t / 2 + 0.1 mm, 0]) }
   tongue = extrude(tongue_plan, esp.under + esp.pcb_t - 0.2 mm)
 
-  // Countersunk holes for two M3 screws
-  screws = hole(plate.bottom, at: [[front.screw_x, front.screw_y], [front.screw_x, -front.screw_y]], d: screw_clear, countersink_d: screw_head + 0.4 mm)
+  // Two blocks that the screws in the top and bottom edges cut into
+  sketch block_plan on xy(z0 - 0.01 mm) {
+    one = rect(5.6 mm, 8.2 mm, center: [front.screw_x, in_h - fit - 4.1 mm], corner: 1 mm)
+    both = one + mirror(one, across: x)
+  }
+  blocks = extrude(block_plan, 8 mm)
+  sketch pilot_plan on xz { hole = circle(d: pilot_d, center: [front.screw_x, front.screw_z]) }
+  pilots = cut(pilot_plan)
 
   // Two closed pockets with keyholes, for hanging on wall screws
-  let hang_mid = -10 mm
+  let hang_mid = -9 mm
   let hang_y = 1 mm
   let hangers = [[hang_mid - hang_x, hang_y], [hang_mid + hang_x, hang_y]]
   sketch pocket_plan on xy(z0 - 0.01 mm) { pockets = repeat(rect(12 mm, 19 mm, corner: 2 mm), at: hangers) }
@@ -97,7 +102,7 @@ part "Back cover" {
 
   // Vents beside the ESP32
   sketch vent_plan on xy(z0 + 0.5 mm) {
-    one = repeat(slot(from: [0, 13 mm], to: [0, 24 mm], width: 1.8 mm), at: row(from: [usb_x - 19 mm, 0], to: [usb_x - 4 mm, 0], count: 5))
+    one = repeat(slot(from: [0, 11 mm], to: [0, 15.2 mm], width: 1.8 mm), at: row(from: [usb_x - 19 mm, 0], to: [usb_x - 4 mm, 0], count: 5))
     both = one + mirror(one, across: x)
   }
   vents = cut(vent_plan, depth: 6 mm)

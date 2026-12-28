@@ -1,7 +1,7 @@
 # Printable frame for the LCD
 
-A two-part 3D printed frame for the 1602A LCD, with the ESP32-C3 SuperMini behind the screen and USB-C out of the side.
-Designed 2026-12-28. All sizes are in millimetres.
+A small two-part 3D printed frame for the 1602A LCD, with the ESP32-C3 SuperMini behind the screen and USB-C out of the side. It is
+made for **wires soldered to both boards**: plugs on the pins don't fit. Designed 2026-12-28. All sizes are in millimetres.
 
 > [!WARNING]
 > **Not yet printed or test fitted.** The sizes come from published drawings and photos. Measure the parts listed
@@ -14,12 +14,15 @@ Designed 2026-12-28. All sizes are in millimetres.
 
 | | |
 |---|---|
-| Outside size | 85.0 wide, 66.9 high, 31.7 deep |
-| What sets the depth | the straight pins on the LCD, with 14 long plugs on them |
-| What sets the height | the plugs on the ESP32's right angle pins, which point up and down |
+| Outside size | 85.0 wide, 41.0 high, 22.9 deep |
+| What sets the depth | the ESP32, lying behind the parts on the LCD's back |
+| What sets the height and width | the LCD's own board, with 0.5 around it and a 2.0 wall |
+| Around the metal bezel | 8.6 at the top, 7.2 at the bottom, 6.9 at the sides |
 | USB-C | on the right, seen from the front |
-| Screws | 2 countersunk M3 x 8 |
+| Screws | 2 countersunk M3 x 8, one in the top edge and one in the bottom edge. Hooks hold the USB side |
 | On a wall | 2 keyholes, 36 apart |
+
+For single plugs on the pins, the version before this one is 66.9 high and 31.7 deep. It is in this folder at commit `6f3e0ce`.
 
 ## Measure these first
 
@@ -31,16 +34,19 @@ Most important first. The names are the sizes in `source/`.
 3. **The LCD's four holes:** 3.0 across assumed, from the same photo. The pins are 2.55. `hole_d` in `lcd.part.txt`.
 4. **ESP32 board thickness, and how far the USB socket sticks out:** 1.0 and 1.5 assumed. `pcb_t` and `usb_out` in
    `esp32.part.txt`.
-5. **Length of the plugs on the LCD's pins:** 14 assumed. Shorter plugs make the frame thinner by as much.
-   `plug_len` in `lcd.part.txt`.
+5. **The tallest part on the LCD's back, without its pins:** 4.5 assumed. Each 1 less makes the frame 1 thinner, down to 2.
+   `back_parts` in `lcd.part.txt`.
+6. **The LCD's pins:** 2.5 of plastic strip and 6 of pin assumed, with 1.5 behind them for the wires. Up to 8 of pin fits. `pin_len` in
+   `lcd.part.txt`.
 
 This repository has nothing that rebuilds the parts from `source/`. The text is made for Claude's 3D Builds, so give it to Claude
 with your measured sizes, or change the STEP files in another CAD program.
 
 ## Assumptions
 
-- The ESP32 has right angle pin headers on the side of its USB socket, pointing out over both long edges. There is
-  2.8 of room under the board, so the pins' tails need no trimming. Headers on the underside don't fit: their plugs hit the cover's hooks.
+- The wires are soldered to the pins, or straight into the holes. The ESP32 can keep its right angle pin headers, on the side of its
+  USB socket and pointing out over both long edges, or go without. There is 2.8 of room under its board, so the pins' tails need no
+  trimming.
 - The LCD's own header is straight, and points to the back.
 
 ## Printing
@@ -57,20 +63,23 @@ face down, the back cover outside down.
 
 ## Putting it together
 
-1. Unplug USB. Push the plugs onto the LCD and set it on the four pins in the front frame.
-2. Tuck the antenna end of the ESP32 under the two catches on the back cover, then lower the USB end behind its small
-   tongue. Push its plugs on.
-3. Hold the cover about 1 mm to the side, away from the USB opening, lower it, and slide it towards the USB side, so that
+1. Unplug USB. Solder the wires, about 80 long, so that the cover can lie beside the frame. [The wiring](../docs/wiring.md) says which goes
+   where. Put heat-shrink or tape over each joint and over the 1k resistor and the 10 µF capacitor.
+2. Try it all once before closing it.
+3. Set the LCD on the four pins in the front frame.
+4. Tuck the antenna end of the ESP32 under the two catches on the back cover, then lower the USB end behind its small tongue.
+5. Tuck the wires, the resistor and the capacitor into the space between the two wall pockets.
+6. Hold the cover about 1 mm to the side, away from the USB opening, lower it, and slide it towards the USB side, so that
    its hooks go into the grooves. Don't force it.
-4. Fit the two screws.
+7. Fit the two screws gently: they cut into plastic.
 
 The BOOT and RST buttons can't be reached with the cover on.
 
 ## Checked in the model
 
-- No parts collide, including the plugs, the bend of their wires and a 12.35 x 6.5 USB-C plug. The cover presses on the
+- No parts collide, including the pins of both headers, a wire along each one in use, and a 12.35 x 6.5 USB-C plug. The cover presses on the
   LCD's board by 0.2 on purpose.
-- The cover goes on without a collision when it is held 0.6 to 1.2 to the side.
+- The cover goes on without a collision when it is held 0.6 to 1.1 to the side.
 - The STL and 3MF meshes are watertight, and need no supports in the direction above.
 - Not modelled: the loose wires between the two boards, the 1k resistor and the 10 µF capacitor, strength and heat.
 
@@ -86,4 +95,5 @@ The BOOT and RST buttons can't be reached with the cover on.
 | ESP32 USB overhang | 1.5 | scaled from the same drawing |
 | ESP32 board thickness, USB height | 1.0; 3.25 | assumed |
 | Right angle header | 1.5 to the body, 2.54 body, 6.0 pin | Würth 61301011021 data sheet |
-| Plugs on the pins, USB-C plug | 14; 12.35 x 6.5 | typical values, no source |
+| Parts on the LCD's back, its pins | 4.5; 2.5 and 6.0 | assumed |
+| USB-C plug, wires | 12.35 x 6.5; 1.2 | typical values, no source |

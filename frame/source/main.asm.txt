@@ -6,9 +6,8 @@ assembly "LCD frame" {
   use bezel = part("lcd_bezel.part")
   use glass = part("lcd_glass.part")
   use esp = part("esp32.part")
-  use lcd_plugs = part("lcd_plugs.part")
-  use row_a = part("esp32_plugs.part", side: 1)
-  use row_b = part("esp32_plugs.part", side: -1)
+  use lcd_wires = part("lcd_wires.part")
+  use esp_wires = part("esp32_wires.part")
   use usb = part("usb_plug.part")
 
   // Standing upright, with the display facing the viewer
@@ -18,10 +17,9 @@ assembly "LCD frame" {
   joint display = fixed(front.lcd_seat, lcd.datum, same_way: true)
   joint display_bezel = fixed(lcd.datum, bezel.datum, same_way: true)
   joint display_glass = fixed(lcd.datum, glass.datum, same_way: true)
-  joint display_plugs = fixed(lcd.datum, lcd_plugs.datum, same_way: true)
+  joint display_wires = fixed(lcd.datum, lcd_wires.datum, same_way: true)
   joint board = fixed(back.esp_seat, esp.datum, same_way: true)
-  joint plugs_a = fixed(esp.datum, row_a.datum, same_way: true)
-  joint plugs_b = fixed(esp.datum, row_b.datum, same_way: true)
+  joint board_wires = fixed(esp.datum, esp_wires.datum, same_way: true)
   joint cable = fixed(esp.socket, usb.datum, same_way: true)
   // The cover presses the LCD board lightly against its posts
   fit clamp = pinched(back, lcd, by: 0.25 mm)
