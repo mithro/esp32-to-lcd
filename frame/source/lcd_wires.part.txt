@@ -1,0 +1,47 @@
+partdown 3
+part "Wires soldered to the LCD" {
+  bought
+  material "PVC" (density: 1300 kg/m3)
+  color "#26282c"
+  use lcd = part("lcd.part")
+  // Each wire lies along its pin and ends at the back of the room kept for it
+  let top = -lcd.pcb_t - 2.5 mm - lcd.pin_len + 3 mm
+  let y = lcd.pcb_h / 2 - lcd.pin_y - 0.96 mm
+  sketch w1_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 0 * 2.54 mm, y]) }
+  w1 = extrude(w1_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w1 "#26282c"
+  sketch w2_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 1 * 2.54 mm, y]) }
+  w2 = extrude(w2_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w2 "#d8232a"
+  sketch w3_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 2 * 2.54 mm, y]) }
+  w3 = extrude(w3_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w3 "#8a5a3a"
+  sketch w4_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 3 * 2.54 mm, y]) }
+  w4 = extrude(w4_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w4 "#f08a3c"
+  sketch w5_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 4 * 2.54 mm, y]) }
+  w5 = extrude(w5_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w5 "#26282c"
+  sketch w6_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 5 * 2.54 mm, y]) }
+  w6 = extrude(w6_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w6 "#f2cc1d"
+  sketch w11_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 10 * 2.54 mm, y]) }
+  w11 = extrude(w11_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w11 "#1f8a5b"
+  sketch w12_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 11 * 2.54 mm, y]) }
+  w12 = extrude(w12_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w12 "#2447b5"
+  sketch w13_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 12 * 2.54 mm, y]) }
+  w13 = extrude(w13_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w13 "#9aa0a6"
+  sketch w14_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 13 * 2.54 mm, y]) }
+  w14 = extrude(w14_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w14 "#f2f2ee"
+  sketch w15_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 14 * 2.54 mm, y]) }
+  w15 = extrude(w15_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w15 "#d8232a"
+  sketch w16_plan on xy(top) { wire = rect(1.2 mm, 1.2 mm, center: [-lcd.pcb_w / 2 + lcd.pin1_x + 15 * 2.54 mm, y]) }
+  w16 = extrude(w16_plan, 3 mm + lcd.wire_room - 0.1 mm, down: true)
+  color w16 "#26282c"
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

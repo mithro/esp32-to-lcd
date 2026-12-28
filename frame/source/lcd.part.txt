@@ -18,8 +18,8 @@ part "1602A LCD module" {
   param back_parts = 4.5 mm in 2..6 mm "Tallest part on the back, without the pins"
   param pin1_x = 8 mm in 6..10 mm "Pin 1 to the board's left edge"
   param pin_y = 2.5 mm in 1.5..3.5 mm "Pin row to the board's top edge"
-  param plug_len = 14 mm in 11..16 mm "Length of the plugs on the LCD pins"
-  param wire_bend = 4.5 mm in 3..10 mm "Room for the wires to bend behind the plugs"
+  param pin_len = 6 mm in 0..9 mm "LCD pins past their plastic strip"
+  param wire_room = 1.5 mm in 1..6 mm "Room for the soldered wires behind the pins"
 
   // The board, with its front at z = 0. It faces +Z.
   sketch board_plan on xy {
@@ -37,7 +37,11 @@ part "1602A LCD module" {
   let pin1 = [-pcb_w / 2 + pin1_x, pcb_h / 2 - pin_y]
   sketch header_plan on xy(-pcb_t) { strip = rect(16 * 2.54 mm, 2.5 mm, center: [-pcb_w / 2 + pin1_x + 7.5 * 2.54 mm, pcb_h / 2 - pin_y]) }
   header = extrude(header_plan, 2.5 mm, down: true)
+  color header "#17191c"
+  sketch pin_plan on xy(-pcb_t - 2.4 mm) { pins = repeat(rect(0.64 mm, 0.64 mm), at: row(from: [-pcb_w / 2 + pin1_x, pcb_h / 2 - pin_y], to: [-pcb_w / 2 + pin1_x + 15 * 2.54 mm, pcb_h / 2 - pin_y], count: 16)) }
+  pins = extrude(pin_plan, pin_len + 0.1 mm, down: true)
+  color pins "#c9ccd0"
 
-  let back_plane = pcb_t + 2.5 mm + plug_len + wire_bend
+  let back_plane = pcb_t + 2.5 mm + pin_len + wire_room
   frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }

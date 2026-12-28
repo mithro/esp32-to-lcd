@@ -1,0 +1,40 @@
+partdown 3
+part "Wires soldered to the ESP32" {
+  bought
+  material "PVC" (density: 1300 kg/m3)
+  color "#26282c"
+  use esp = part("esp32.part")
+  // Each wire lies on top of its pin
+  let mid = esp.strip_end + 0.3 mm + 2.5 mm
+  sketch p5v_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 0 * 2.54 mm, mid]) }
+  p5v = extrude(p5v_plan, 1.2 mm)
+  color p5v "#d8232a"
+  sketch gnd_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 1 * 2.54 mm, mid]) }
+  gnd = extrude(gnd_plan, 1.2 mm)
+  color gnd "#26282c"
+  sketch p4_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 3 * 2.54 mm, mid]) }
+  p4 = extrude(p4_plan, 1.2 mm)
+  color p4 "#26282c"
+  sketch p3_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 4 * 2.54 mm, mid]) }
+  p3 = extrude(p3_plan, 1.2 mm)
+  color p3 "#1f8a5b"
+  sketch p1_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 6 * 2.54 mm, mid]) }
+  p1 = extrude(p1_plan, 1.2 mm)
+  color p1 "#f2cc1d"
+  sketch p0_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 7 * 2.54 mm, mid]) }
+  p0 = extrude(p0_plan, 1.2 mm)
+  color p0 "#f08a3c"
+  sketch p5_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 0 * 2.54 mm, -mid]) }
+  p5 = extrude(p5_plan, 1.2 mm)
+  color p5 "#2447b5"
+  sketch p6_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 1 * 2.54 mm, -mid]) }
+  p6 = extrude(p6_plan, 1.2 mm)
+  color p6 "#9aa0a6"
+  sketch p7_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 2 * 2.54 mm, -mid]) }
+  p7 = extrude(p7_plan, 1.2 mm)
+  color p7 "#f2f2ee"
+  sketch p10_plan on xy(esp.pcb_t + 1.6 mm) { wire = rect(1.2 mm, 5 mm, center: [esp.first_pin + 5 * 2.54 mm, -mid]) }
+  p10 = extrude(p10_plan, 1.2 mm)
+  color p10 "#8a5a3a"
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
